@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/ui/app_icon.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/ui/app_button.dart';
+import '../../../core/ui/button_group.dart';
+import '../../../domain/entities/lyric_line.dart';
+import '../../../domain/formats/time_format.dart';
+import '../sync_controller.dart';
+import 'singer_sheet.dart';
+
+/// Port of the web `LyricsCardV2`. Tap to jump to the line, double-tap to edit its text,
+/// long-press to set its singer, arrows nudge its timestamp by 50 ms.
+class LyricCard extends ConsumerWidget {
+  const LyricCard({
+    super.key,
+    required this.index,
+    required this.line,
+    required this.isActive,
+    required this.isEditing,
+  });
+
+  final int index;
+  final LyricLine line;
+  final bool isActive;
+  final bool isEditing;
+
+  static const _step = 0.05;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.read(syncProvider.notifier);
+    final time = line.time;
+    final singer = ref.watch(syncProvider.select((s) => s.singers.where((v) => v.id == line.singer).firstOrNull));
+
+    return GestureDetector(
+      onTap: () => sync.jumpTo(index),
+      onDoubleTap: () => sync.startEditing(index),
+      onLongPress: () => SingerSheet.show(context, index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: context.colors.card,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: isActive ? context.colors.activeBorder : context.colors.subtle, width: 2),
+        ),
+        child: Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: isEditing
+                  ? TextFormField(
+                      initialValue: line.text,
+                      autofocus: true,
+                      onChanged: (text) => sync.rename(index, text),
+                      onFieldSubmitted: (_) => sync.startEditing(null),
+                      onTapOutside: (_) => sync.startEditing(null),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        if (singer != null)
+                          Text(
+                            singer.name,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.colors.faded),
+                          ),
+                        Text(
+                          line.text,
+                          style: TextStyle(
+                            fontSize: line.isBackground ? 13 : 14,
+                            fontWeight: FontWeight.w600,
+                            fontStyle: line.isBackground ? FontStyle.italic : FontStyle.normal,
+                            color: line.isBackground ? context.colors.mutedForeground : null,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            if (time != null)
+              ButtonGroup(
+                children: [
+                  AppButton.icon(onPressed: () => sync.nudge(index, -_step), icon: AppIcons.chevronLeft, height: 32),
+                  Container(
+                    height: 32,
+                    color: context.colors.card,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    alignment: Alignment.center,
+                    child: Text(
+                      formatLrcTime(time),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: AppFonts.mono),
+                    ),
+                  ),
+                  AppButton.icon(onPressed: () => sync.nudge(index, _step), icon: AppIcons.chevronRight, height: 32),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

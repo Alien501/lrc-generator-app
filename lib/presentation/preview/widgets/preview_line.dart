@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../domain/entities/lyric_line.dart';
+import '../../../domain/entities/singer.dart';
+import '../../../domain/sync/word_timing.dart';
+import '../../player/player_controller.dart';
+
+enum LineState { past, playing, upcoming }
+
+class PreviewLine extends StatelessWidget {
+  const PreviewLine({
+    super.key,
+    required this.line,
+    required this.singer,
+    required this.showSinger,
+    required this.alignEnd,
+    required this.state,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final LyricLine line;
+  final Singer? singer;
+  final bool showSinger;
+  final bool alignEnd;
+  final LineState state;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final playing = state == LineState.playing;
+    final opacity = switch (state) {
+      LineState.playing => 1.0,
+      LineState.upcoming => 0.5,
+      LineState.past => 0.3,
+    };
+    final main = [
+      for (var i = 0; i < line.words.length; i++)
+        if (!line.words[i].background) i,
+    ];
+    final background = [
+      for (var i = 0; i < line.words.length; i++)
+        if (line.words[i].background) i,
+    ];
+
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 300),
+        opacity: opacity,
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          scale: playing ? 1 : 0.94,
+          alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+          child: Column(
+            crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              if (showSinger && singer != null)
+                Text(
+                  singer!.name,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.colors.faded),
+                ),
+              if (main.isNotEmpty)
+                _Words(line: line, indexes: main, playing: playing, background: false, alignEnd: alignEnd),
+              if (background.isNotEmpty)
+                _Words(line: line, indexes: background, playing: playing, background: true, alignEnd: alignEnd),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A run of words. The playing line fills word by word with the music; others are plain text.
+class _Words extends ConsumerWidget {
+  const _Words({
+    required this.line,
+    required this.indexes,
+    required this.playing,
+    required this.background,
+    required this.alignEnd,
+  });
+
+  final LyricLine line;
+  final List<int> indexes;
+  final bool playing;
+  final bool background;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = TextStyle(
+      fontSize: background ? 18 : 26,
+      height: 1.25,
+      fontWeight: FontWeight.w800,
+      fontStyle: background ? FontStyle.italic : FontStyle.normal,
+      color: context.colors.foreground,
+    );
+    final timed = line.words.any((w) => w.time != null);
+    if (!playing || !timed) {
+      final words = [for (final i in indexes) line.words[i]];
+      return Text(LyricLine.textOf(words), textAlign: alignEnd ? TextAlign.end : TextAlign.start, style: style);
+    }
+
+    final position = ref.watch(playerProvider.select((p) => p.position));
+    final timings = resolveWordTimings(line);
+    final groups = LyricLine.groupsOf(line.words)
+        .map((g) => g.where(indexes.contains).toList())
+        .where((g) => g.isNotEmpty);
+
+    return Wrap(
+      alignment: alignEnd ? WrapAlignment.end : WrapAlignment.start,
+      spacing: 8,
+      children: [
+        for (final group in groups)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final i in group)
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (bounds) {
+                    final t = timings[i];
+                    final fill = ((position - t.start) / (t.end - t.start)).clamp(0.0, 1.0);
+                    return LinearGradient(
+                      colors: [
+                        context.colors.foreground,
+                        context.colors.foreground,
+                        context.colors.mutedForeground.withValues(alpha: 0.45),
+                        context.colors.mutedForeground.withValues(alpha: 0.45),
+                      ],
+                      stops: [0, fill, fill, 1],
+                    ).createShader(bounds);
+                  },
+                  child: Text(line.words[i].text, style: style),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
