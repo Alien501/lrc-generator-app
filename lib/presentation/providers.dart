@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/android/android_lyrics_status_scanner.dart';
 import '../data/android/device_lyrics_store.dart';
 import '../data/android/intent_incoming_audio.dart';
 import '../data/android/media_artwork.dart';
@@ -12,6 +13,7 @@ import '../data/android/storage_access.dart';
 import '../data/drafts/file_draft_store.dart';
 import '../data/file_picker_audio_picker.dart';
 import '../data/just_audio_player.dart';
+import '../data/library/file_library_cache.dart';
 import '../data/remote/lrc_red_search.dart';
 import '../data/remote/lrclib_search.dart';
 import '../data/remote/remote_json.dart';
@@ -26,7 +28,9 @@ import '../domain/repositories/audio_player.dart';
 import '../domain/repositories/draft_store.dart';
 import '../domain/repositories/image_share.dart';
 import '../domain/repositories/incoming_audio.dart';
+import '../domain/repositories/library_cache.dart';
 import '../domain/repositories/lyrics_search.dart';
+import '../domain/repositories/lyrics_status_scanner.dart';
 import '../domain/repositories/lyrics_store.dart';
 import '../domain/repositories/settings_store.dart';
 import '../domain/repositories/song_library.dart';
@@ -39,6 +43,12 @@ final _mediaChannelProvider = Provider((ref) => MediaChannel());
 final storagePermissionProvider = Provider<StoragePermission>((ref) => StorageAccess(ref.watch(_mediaChannelProvider)));
 
 final songLibraryProvider = Provider<SongLibrary>((ref) => MediaStoreSongLibrary(ref.watch(_mediaChannelProvider)));
+
+final lyricsStatusScannerProvider = Provider<LyricsStatusScanner>(
+  (ref) => AndroidLyricsStatusScanner(ref.watch(_mediaChannelProvider)),
+);
+
+final libraryCacheProvider = Provider<LibraryCache>((ref) => FileLibraryCache());
 
 final lyricsStoreProvider = Provider<LyricsStore>((ref) => DeviceLyricsStore(ref.watch(_mediaChannelProvider)));
 
@@ -74,7 +84,7 @@ final calibrationPlayerProvider = Provider.autoDispose<AudioPlayer>((ref) {
   return player;
 });
 
-/// Cached per song so scrolling the library does not re-read files.
+/// One song's full lyrics, for when it is opened. The library list uses the index instead.
 final storedLyricsProvider = FutureProvider.family<StoredLyrics, Song>(
   (ref, song) => ref.watch(lyricsStoreProvider).find(song),
 );

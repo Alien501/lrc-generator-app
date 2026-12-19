@@ -13,6 +13,14 @@ class MediaChannel {
     return [for (final row in rows) row.cast<String, Object?>()];
   }
 
+  Future<List<int>> lyricsFileStamps(List<String> paths) async =>
+      await _channel.invokeListMethod<int>('lyricsFileStamps', {'paths': paths}) ?? const [];
+
+  Future<List<Map<String, String>>> lyricsStatuses(List<String> paths) async {
+    final rows = await _channel.invokeListMethod<Map<Object?, Object?>>('lyricsStatuses', {'paths': paths}) ?? const [];
+    return [for (final row in rows) row.cast<String, String>()];
+  }
+
   Future<String?> readLyricsTag(String path) => _channel.invokeMethod<String>('readLyricsTag', {'path': path});
 
   Future<void> writeLyricsTag(String path, String lyrics) =>

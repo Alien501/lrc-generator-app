@@ -9,6 +9,7 @@ class Song {
     required this.path,
     required this.duration,
     this.isCopy = false,
+    this.version = '',
   });
 
   /// A song opened from a file rather than the library. When the app only received a copy
@@ -23,6 +24,9 @@ class Song {
   final String path;
   final Duration duration;
   final bool isCopy;
+
+  /// Changes whenever the audio file changes (its modified time and size), so cached facts about it can be trusted.
+  final String version;
 
   String get fileName => p.basenameWithoutExtension(path);
 

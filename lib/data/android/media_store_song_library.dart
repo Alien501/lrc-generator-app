@@ -20,6 +20,7 @@ class MediaStoreSongLibrary implements SongLibrary {
             album: _text(row['album']) ?? '',
             path: path,
             duration: Duration(milliseconds: row['durationMs'] as int? ?? 0),
+            version: row['version'] as String? ?? '',
           ),
     ];
   }

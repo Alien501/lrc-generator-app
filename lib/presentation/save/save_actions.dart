@@ -8,6 +8,7 @@ import '../../domain/formats/srt_builder.dart';
 import '../../domain/formats/lrc_builder.dart';
 import '../../domain/formats/ttml_builder.dart';
 import '../player/player_controller.dart';
+import '../library/library_controller.dart';
 import '../providers.dart';
 import '../sync/sync_controller.dart';
 
@@ -59,6 +60,7 @@ class SaveActions {
 
   Future<void> _finished(Song song) async {
     _ref.invalidate(storedLyricsProvider(song));
+    await _ref.read(libraryProvider.notifier).refreshSong(song);
     await _ref.read(syncProvider.notifier).discardDraft();
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
@@ -11,6 +12,7 @@ import 'calibration/calibration_screen.dart';
 import '../../domain/entities/lyrics_credit.dart';
 import '../../domain/entities/lyrics_result.dart';
 import '../fetch/widgets/credit_line.dart';
+import 'developer.dart';
 import 'settings_controller.dart';
 import 'widgets/developer_card.dart';
 import 'widgets/permission_tile.dart';
@@ -97,6 +99,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+                  const SettingsSection(title: 'On the web', children: [_Website()]),
                   const SizedBox(height: 16),
                   const SettingsSection(title: 'Lyrics sources', children: [_LyricsSources()]),
                   const SizedBox(height: 16),
@@ -296,6 +300,41 @@ class _LyricsSources extends StatelessWidget {
               credit: LyricsCredit(source: provider.label, url: provider.homepage),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The same tools in a browser, for syncing on a computer.
+class _Website extends StatelessWidget {
+  const _Website();
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => launchUrl(Uri.parse(Developer.website), mode: LaunchMode.externalApplication),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          spacing: 12,
+          children: [
+            AppIcon(AppIcons.globe, color: context.colors.primary, size: 22),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  const Text('LRC Generator for the web', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  Text(
+                    'lrc-gen.alien501.in · sync on a computer, same features',
+                    style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
+                  ),
+                ],
+              ),
+            ),
+            AppIcon(AppIcons.chevronRight, color: context.colors.mutedForeground, size: 20),
+          ],
+        ),
       ),
     );
   }

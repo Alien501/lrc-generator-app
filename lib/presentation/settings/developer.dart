@@ -5,7 +5,8 @@ abstract final class Developer {
   static const name = 'Alien501 👽';
   static const initials = 'A5';
   static const tagline = 'LRC Generator · Made with 💖 & 🎵';
-  static const sourceCode = 'https://github.com/Alien501/lrc-generator';
+  static const sourceCode = 'https://github.com/Alien501/lrc-generator-app';
+  static const website = 'https://lrc-gen.alien501.in';
   static const buyMeACoffee = 'https://www.buymeacoffee.com/alien501';
 
   static const links = <({String label, AppIcons icon, String url})>[

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:just_audio/just_audio.dart' as ja;
+import 'package:path_provider/path_provider.dart';
 
 import '../domain/repositories/audio_player.dart';
 
@@ -14,7 +15,7 @@ class JustAudioPlayer implements AudioPlayer {
   @override
   Future<Duration?> openBytes(Uint8List bytes, {required String contentType}) async {
     final extension = contentType.split('/').last;
-    final file = File('${Directory.systemTemp.path}/generated-${bytes.length}.$extension');
+    final file = File('${(await getTemporaryDirectory()).path}/generated-${bytes.length}.$extension');
     await file.writeAsBytes(bytes);
     return _player.setFilePath(file.path);
   }

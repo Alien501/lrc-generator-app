@@ -11,7 +11,7 @@ enum LyricsFilter {
 
   final String label;
 
-  bool matches(StoredLyrics lyrics) => switch (this) {
+  bool matches(LyricsStatus lyrics) => switch (this) {
     LyricsFilter.all => true,
     LyricsFilter.hasLyrics => lyrics.exists,
     LyricsFilter.lyricsFile => lyrics.source.isFile,

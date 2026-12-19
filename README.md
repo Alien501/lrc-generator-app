@@ -13,6 +13,10 @@ The Android version of `../lrc-generator-main`. Instead of uploading a song and 
 
 Also: drafts are saved as you sync, other apps can "Open with" LRC Generator, album art in the list.
 
+## Library index
+
+Big libraries open instantly: each song's lyrics status (not the lyrics) is kept in `library_index.json`. On launch the cached list shows at once, then a background refresh re-checks only songs whose audio file changed (MediaStore modified time and size) or whose `.lrc`/`.ttml` changed, 40 at a time on a background thread in `MediaBridge.kt`. Saving lyrics updates that song's entry straight away.
+
 ## Formats
 
 - **LRC**: line timing, and enhanced `<mm:ss.xx>` word timing. Syllables are written without spaces between them, explicit word ends are kept.
@@ -51,6 +55,41 @@ flutter pub get
 flutter test
 flutter run            # on an Android device
 ```
+
+## Releasing
+
+Package name: `in.alien501.lrcgen` (Android does not allow `-` in package names).
+
+`.github/workflows/release.yml` builds signed APKs and publishes them as a GitHub release when a version tag is pushed:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+It can also be started by hand from the Actions tab with a version number. Each release has a universal APK and smaller per-ABI ones (`arm64-v8a` fits most phones), plus `SHA256SUMS.txt`.
+
+Add these repository secrets first (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the keystore, base64 encoded: `base64 -i upload-keystore.jks \| pbcopy` |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | the key alias |
+| `ANDROID_KEY_PASSWORD` | the key password |
+
+To sign release builds on your own machine, create `android/key.properties` (git ignores it):
+
+```
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Without it, `flutter build apk --release` still works but is signed with the debug key. Keep the same keystore for every release: Android only installs an update signed with the key the app was first installed with.
+
+`.github/workflows/ci.yml` runs the analyzer and tests on every push and pull request.
 
 ## Notes
 

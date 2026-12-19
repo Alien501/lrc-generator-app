@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lrc_generator/core/theme/app_theme.dart';
 import 'package:lrc_generator/domain/entities/lyrics_status.dart';
 import 'package:lrc_generator/domain/entities/song.dart';
+import 'package:lrc_generator/domain/library/library_index.dart';
 import 'package:lrc_generator/domain/repositories/incoming_audio.dart';
+import 'package:lrc_generator/domain/repositories/library_cache.dart';
+import 'package:lrc_generator/domain/repositories/lyrics_status_scanner.dart';
 import 'package:lrc_generator/domain/repositories/song_library.dart';
 import 'package:lrc_generator/domain/repositories/storage_permission.dart';
 import 'package:lrc_generator/presentation/library/library_screen.dart';
@@ -36,11 +39,27 @@ class _Library implements SongLibrary {
   Future<List<Song>> songs() async => _songs;
 }
 
-StoredLyrics _storedFor(Song song) => switch (song.id) {
-  1 => const StoredLyrics(text: '[00:01.00]a', source: LyricsSource.lrcFile, timing: LyricsTiming.synced),
-  2 => const StoredLyrics(text: 'a', source: LyricsSource.tags, timing: LyricsTiming.plain),
-  _ => StoredLyrics.missing,
+LyricsStatus _statusOf(Song song) => switch (song.id) {
+  1 => const LyricsStatus(LyricsSource.lrcFile, LyricsTiming.synced),
+  2 => const LyricsStatus(LyricsSource.tags, LyricsTiming.plain),
+  _ => LyricsStatus.missing,
 };
+
+class _Scanner implements LyricsStatusScanner {
+  @override
+  Future<Map<String, int>> lyricsFileStamps(List<String> paths) async => {for (final p in paths) p: 0};
+
+  @override
+  Future<List<LyricsStatus>> statuses(List<Song> songs) async => songs.map(_statusOf).toList();
+}
+
+class _NoCache implements LibraryCache {
+  @override
+  Future<List<IndexedSong>> load() async => const [];
+
+  @override
+  Future<void> save(List<IndexedSong> songs) async {}
+}
 
 void main() {
   testWidgets('filter chips narrow the list by where the lyrics are', (tester) async {
@@ -49,7 +68,8 @@ void main() {
         overrides: [
           storagePermissionProvider.overrideWithValue(_Granted()),
           songLibraryProvider.overrideWithValue(_Library()),
-          storedLyricsProvider.overrideWith((ref, song) async => _storedFor(song)),
+          lyricsStatusScannerProvider.overrideWithValue(_Scanner()),
+          libraryCacheProvider.overrideWithValue(_NoCache()),
           incomingAudioProvider.overrideWithValue(_NothingIncoming()),
           draftIdentitiesProvider.overrideWith((ref) async => {'/music/Bare.mp3'}),
           artworkProvider.overrideWith((ref, song) async => null),

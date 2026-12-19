@@ -3,11 +3,12 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
-import '../../domain/formats/parsed_lyrics.dart';
+import '../../domain/formats/timing_detection.dart';
 import '../../domain/repositories/lyrics_store.dart';
 import 'media_channel.dart';
 
@@ -64,7 +65,7 @@ class DeviceLyricsStore implements LyricsStore {
 
   @override
   Future<void> share(Song song, String content, {required String extension}) async {
-    final file = File(p.join(Directory.systemTemp.path, '${song.fileName}.$extension'));
+    final file = File(p.join((await getTemporaryDirectory()).path, '${song.fileName}.$extension'));
     await file.writeAsString(content);
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], title: '${song.title}.$extension'));
   }
@@ -88,5 +89,5 @@ class DeviceLyricsStore implements LyricsStore {
     return null;
   }
 
-  LyricsTiming _timingOf(String text) => hasTimestamps(text) ? LyricsTiming.synced : LyricsTiming.plain;
+  LyricsTiming _timingOf(String text) => detectTiming(text);
 }

@@ -76,8 +76,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   onAllow: ref.read(libraryProvider.notifier).requestAccess,
                   onPick: _pickSong,
                 ),
-                AsyncData(value: Songs()) => _SongList(
-                  songs: ref.watch(filteredSongsProvider(_filter)).whenData(_search),
+                AsyncData(value: Songs(:final checking)) => _SongList(
+                  songs: _search(ref.watch(filteredSongsProvider(_filter))),
+                  checking: checking,
                   filter: _filter,
                   searching: _query.trim().isNotEmpty,
                   onQuery: (q) => setState(() => _query = q),
@@ -136,6 +137,7 @@ class _Header extends StatelessWidget {
 class _SongList extends StatelessWidget {
   const _SongList({
     required this.songs,
+    required this.checking,
     required this.filter,
     required this.searching,
     required this.onQuery,
@@ -144,7 +146,8 @@ class _SongList extends StatelessWidget {
     required this.onOpen,
   });
 
-  final AsyncValue<List<Song>> songs;
+  final List<Song> songs;
+  final ({int done, int total})? checking;
   final LyricsFilter filter;
   final bool searching;
   final ValueChanged<String> onQuery;
@@ -172,29 +175,20 @@ class _SongList extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         LyricsFilterBar(selected: filter, onSelected: onFilter),
+        if (checking case (:final done, :final total)) _Checking(done: done, total: total),
         const SizedBox(height: 8),
         Expanded(
-          child: switch (songs) {
-            AsyncData(value: final list) => RefreshIndicator(
-              onRefresh: onRefresh,
-              child: list.isEmpty
-                  ? ListView(children: [_Message(_emptyMessage)])
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                      itemCount: list.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (context, i) => SongTile(song: list[i], onTap: () => onOpen(list[i])),
-                    ),
-            ),
-            AsyncError(:final error) => _Message('Could not check lyrics.\n$error'),
-            _ => const Column(
-              children: [
-                SizedBox(height: 24),
-                CircularProgressIndicator(strokeWidth: 2),
-                _Message('Checking every song for lyrics…'),
-              ],
-            ),
-          },
+          child: RefreshIndicator(
+            onRefresh: onRefresh,
+            child: songs.isEmpty
+                ? ListView(children: [_Message(_emptyMessage)])
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                    itemCount: songs.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (context, i) => SongTile(song: songs[i], onTap: () => onOpen(songs[i])),
+                  ),
+          ),
         ),
       ],
     );
@@ -203,7 +197,42 @@ class _SongList extends StatelessWidget {
   String get _emptyMessage {
     if (searching) return 'No matches.';
     if (filter == LyricsFilter.all) return 'No songs found on this device.';
+    if (checking != null) return 'Still checking songs for lyrics…';
     return 'No songs in "${filter.label}".';
+  }
+}
+
+/// A slim progress line while new or changed songs are checked for lyrics.
+class _Checking extends StatelessWidget {
+  const _Checking({required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: total == 0 ? null : done / total,
+                minHeight: 3,
+                backgroundColor: context.colors.border,
+              ),
+            ),
+          ),
+          Text(
+            'Checking lyrics $done of $total',
+            style: TextStyle(fontSize: 11, fontFamily: AppFonts.mono, color: context.colors.mutedForeground),
+          ),
+        ],
+      ),
+    );
   }
 }
 

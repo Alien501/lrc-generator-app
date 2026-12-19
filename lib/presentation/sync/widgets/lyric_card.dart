@@ -34,70 +34,93 @@ class LyricCard extends ConsumerWidget {
     final time = line.time;
     final singer = ref.watch(syncProvider.select((s) => s.singers.where((v) => v.id == line.singer).firstOrNull));
 
-    return GestureDetector(
-      onTap: () => sync.jumpTo(index),
-      onDoubleTap: () => sync.startEditing(index),
-      onLongPress: () => SingerSheet.show(context, index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-        constraints: const BoxConstraints(minHeight: 60),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: context.colors.card,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: isActive ? context.colors.activeBorder : context.colors.subtle, width: 2),
-        ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.only(right: 10),
+      decoration: BoxDecoration(
+        color: context.colors.card,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: isActive ? context.colors.activeBorder : context.colors.subtle, width: 2),
+      ),
+      child: IntrinsicHeight(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
           children: [
+            // Taps on the lyric only, so quick taps on the nudge buttons never count as a double-tap.
             Expanded(
-              child: isEditing
-                  ? TextFormField(
-                      initialValue: line.text,
-                      autofocus: true,
-                      onChanged: (text) => sync.rename(index, text),
-                      onFieldSubmitted: (_) => sync.startEditing(null),
-                      onTapOutside: (_) => sync.startEditing(null),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        if (singer != null)
-                          Text(
-                            singer.name,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.colors.faded),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => sync.jumpTo(index),
+                onDoubleTap: () => sync.startEditing(index),
+                onLongPress: () => SingerSheet.show(context, index),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 0, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: isEditing
+                        ? TextFormField(
+                            initialValue: line.text,
+                            autofocus: true,
+                            onChanged: (text) => sync.rename(index, text),
+                            onFieldSubmitted: (_) => sync.startEditing(null),
+                            onTapOutside: (_) => sync.startEditing(null),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              if (singer != null)
+                                Text(
+                                  singer.name,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.colors.faded,
+                                  ),
+                                ),
+                              Text(
+                                line.text,
+                                style: TextStyle(
+                                  fontSize: line.isBackground ? 13 : 14,
+                                  fontWeight: FontWeight.w600,
+                                  fontStyle: line.isBackground ? FontStyle.italic : FontStyle.normal,
+                                  color: line.isBackground ? context.colors.mutedForeground : null,
+                                ),
+                              ),
+                            ],
                           ),
-                        Text(
-                          line.text,
-                          style: TextStyle(
-                            fontSize: line.isBackground ? 13 : 14,
-                            fontWeight: FontWeight.w600,
-                            fontStyle: line.isBackground ? FontStyle.italic : FontStyle.normal,
-                            color: line.isBackground ? context.colors.mutedForeground : null,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-            if (time != null)
-              ButtonGroup(
-                children: [
-                  AppButton.icon(onPressed: () => sync.nudge(index, -_step), icon: AppIcons.chevronLeft, height: 32),
-                  Container(
-                    height: 32,
-                    color: context.colors.card,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    alignment: Alignment.center,
-                    child: Text(
-                      formatLrcTime(time),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: AppFonts.mono),
-                    ),
                   ),
-                  AppButton.icon(onPressed: () => sync.nudge(index, _step), icon: AppIcons.chevronRight, height: 32),
-                ],
+                ),
               ),
+            ),
+            // Laid out even before the line is synced, so the lyric keeps the same width when it gets a time.
+            Visibility(
+              visible: time != null,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Center(
+                child: ButtonGroup(
+                  children: [
+                    AppButton.icon(onPressed: () => sync.nudge(index, -_step), icon: AppIcons.chevronLeft, height: 32),
+                    Container(
+                      height: 32,
+                      color: context.colors.card,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      alignment: Alignment.center,
+                      child: Text(
+                        formatLrcTime(time ?? 0),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: AppFonts.mono),
+                      ),
+                    ),
+                    AppButton.icon(onPressed: () => sync.nudge(index, _step), icon: AppIcons.chevronRight, height: 32),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

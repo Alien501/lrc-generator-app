@@ -235,8 +235,9 @@ class _WebSearch extends StatelessWidget {
           'Not here? Search the web, then paste the lyrics in:',
           style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
         ),
-        Row(
+        Wrap(
           spacing: 8,
+          runSpacing: 8,
           children: [
             for (final (name, url) in _sites)
               AppButton(

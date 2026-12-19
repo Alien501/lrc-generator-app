@@ -42,12 +42,24 @@ class CalibrationScreen extends ConsumerWidget {
               Expanded(
                 child: switch (state.phase) {
                   CalibrationPhase.ready => Center(
-                    child: AppButton(
-                      onPressed: calibration.start,
-                      icon: AppIcons.play,
-                      label: 'Start',
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 12,
+                      children: [
+                        AppButton(
+                          onPressed: calibration.start,
+                          icon: AppIcons.play,
+                          label: 'Start',
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                        ),
+                        if (state.error case final error?)
+                          Text(
+                            error,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, color: context.colors.destructive),
+                          ),
+                      ],
                     ),
                   ),
                   CalibrationPhase.tapping => _TapPad(onTap: calibration.tap, taps: state.taps),
