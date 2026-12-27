@@ -13,15 +13,32 @@ import '../player/player_controller.dart';
 import '../settings/settings_controller.dart';
 import '../providers.dart';
 
+/// Whether there is anything to undo or redo.
+final syncHistoryProvider = NotifierProvider<SyncHistory, ({bool canUndo, bool canRedo})>(SyncHistory.new);
+
+class SyncHistory extends Notifier<({bool canUndo, bool canRedo})> {
+  @override
+  ({bool canUndo, bool canRedo}) build() => (canUndo: false, canRedo: false);
+
+  void update({required bool canUndo, required bool canRedo}) => state = (canUndo: canUndo, canRedo: canRedo);
+}
+
 final syncProvider = NotifierProvider<SyncController, SyncSession>(SyncController.new);
 
 /// Runs a [SyncSession] against the player: stamps use the player's clock, and jumping to a line seeks.
 /// Every change the user makes is kept as a draft, so an unfinished sync survives leaving the app.
 class SyncController extends Notifier<SyncSession> {
   static const _saveDelay = Duration(milliseconds: 600);
+  static const _historyLimit = 200;
 
   Song? _song;
   Timer? _pendingSave;
+
+  final _past = <SyncSession>[];
+  final _future = <SyncSession>[];
+
+  /// What the latest step was taken for, so that one slide or one text edit is one undo.
+  Object? _group;
 
   @override
   SyncSession build() {
@@ -38,6 +55,7 @@ class SyncController extends Notifier<SyncSession> {
   /// Returns whether a draft was resumed.
   Future<bool> open(Song song, StoredLyrics stored) async {
     await flush();
+    _forget();
     _song = song;
     final draft = await ref.read(draftStoreProvider).load(song);
     if (draft == null) {
@@ -53,6 +71,7 @@ class SyncController extends Notifier<SyncSession> {
   /// Drops the draft and goes back to the song's stored lyrics.
   Future<void> startOver(StoredLyrics stored) async {
     await discardDraft();
+    _forget();
     state = stored.exists ? SyncSession.fromText(stored.text) : const SyncSession();
   }
 
@@ -73,11 +92,57 @@ class SyncController extends Notifier<SyncSession> {
     }
   }
 
-  void _edit(SyncSession next) {
+  /// A change the user can undo. Changes in a row with the same [group] undo together.
+  void _edit(SyncSession next, {Object? group}) {
+    if (identical(next, state)) return;
+    if (group == null || group != _group) {
+      _past.add(state);
+      if (_past.length > _historyLimit) _past.removeAt(0);
+      _future.clear();
+      _group = group;
+      _historyChanged();
+    }
+    _keep(next);
+  }
+
+  /// Moving about, or finishing a step that is already in the history.
+  void _go(SyncSession next) {
+    _group = null;
+    _keep(next);
+  }
+
+  /// Different lyrics altogether: there is no going back to the old ones here.
+  void _replaceAll(SyncSession next) {
+    _forget();
+    _keep(next);
+  }
+
+  void _keep(SyncSession next) {
     state = next;
     _pendingSave?.cancel();
     _pendingSave = Timer(_saveDelay, _saveDraft);
   }
+
+  void undo() => _travel(_past, _future);
+
+  void redo() => _travel(_future, _past);
+
+  void _travel(List<SyncSession> from, List<SyncSession> to) {
+    if (from.isEmpty) return;
+    to.add(state);
+    _go(from.removeLast().startEditing(null));
+    _historyChanged();
+  }
+
+  void _forget() {
+    _past.clear();
+    _future.clear();
+    _group = null;
+    _historyChanged();
+  }
+
+  void _historyChanged() =>
+      ref.read(syncHistoryProvider.notifier).update(canUndo: _past.isNotEmpty, canRedo: _future.isNotEmpty);
 
   Future<void> _saveDraft() async {
     final song = _song;
@@ -94,14 +159,18 @@ class SyncController extends Notifier<SyncSession> {
 
   /// Typed or pasted lyrics. LRC keeps its timestamps; anything else is taken as plain lyrics.
   void input(String content) =>
-      _edit(hasTimestamps(content) ? SyncSession.fromText(content) : state.withPlainText(content));
+      _replaceAll(hasTimestamps(content) ? SyncSession.fromText(content) : state.withPlainText(content));
 
-  void clear() => _edit(const SyncSession());
+  void clear() => _replaceAll(const SyncSession());
 
   /// Lyrics fetched online replace the current ones, keeping their timing, singers and credit.
-  void useFetched(FetchedLyrics fetched) => _edit(SyncSession.fromText(fetched.content, credit: fetched.credit));
+  void useFetched(FetchedLyrics fetched) => _replaceAll(SyncSession.fromText(fetched.content, credit: fetched.credit));
 
-  void setMode(SyncMode mode) => state = state.withMode(mode);
+  void setMode(SyncMode mode) {
+    if (mode == state.mode) return;
+    _forget();
+    state = state.withMode(mode);
+  }
 
   // Line by line
 
@@ -112,7 +181,7 @@ class SyncController extends Notifier<SyncSession> {
   void jumpTo(int index) {
     final time = state.lines[index].time;
     if (time == null) return;
-    _edit(state.focus(index));
+    _go(state.focus(index));
     _player.seek(time);
   }
 
@@ -127,15 +196,22 @@ class SyncController extends Notifier<SyncSession> {
     _player.seek(target);
   }
 
-  void startEditing(int? index) => state = state.startEditing(index);
+  void startEditing(int? index) {
+    _group = null;
+    state = state.startEditing(index);
+  }
 
-  void rename(int index, String text) => _edit(state.rename(index, text));
+  void rename(int index, String text) {
+    final group = ('rename', index);
+    final before = _group == group ? _past.last : state;
+    _edit(state.rename(index, text, from: before.lines[index].words), group: group);
+  }
 
   // Word by word
 
-  void track(double position) => _edit(state.track(position, _stampTime));
+  void track(double position) => _edit(state.track(position, _stampTime), group: 'track');
 
-  void finishTrack() => _edit(state.finishTrack());
+  void finishTrack() => _go(state.finishTrack());
 
   void resetCurrentLine() {
     final start = state.current?.firstWordTime;
@@ -145,16 +221,24 @@ class SyncController extends Notifier<SyncSession> {
 
   void holdStart() => _edit(state.holdStart(_stampTime));
 
-  void holdEnd() => _edit(state.holdEnd(_stampTime));
+  /// The other half of [holdStart]: one held word is one undo.
+  void holdEnd() => _go(state.holdEnd(_stampTime));
 
-  void undoHold() => _edit(state.undoHold());
-
-  void moveLine(int delta) {
-    final target = (state.activeLine + delta).clamp(0, state.lines.length - 1);
-    final start = state.lines[target].firstWordTime;
+  void goToLine(int index) {
+    final start = state.lines[index].firstWordTime;
     if (start != null) _player.seek(start);
-    _edit(state.goToLine(target));
+    _go(state.goToLine(index));
   }
+
+  // One word at a time
+
+  void nudgeWordStart(int index, double delta) => _edit(state.nudgeWordStart(index, delta));
+
+  void nudgeWordEnd(int index, double delta) => _edit(state.nudgeWordEnd(index, delta));
+
+  void splitWord(int index, int at) => _edit(state.split(index, at));
+
+  void joinWord(int index) => _edit(state.join(index));
 
   void shiftAll(double delta) => _edit(state.shiftAll(delta));
 
@@ -168,7 +252,7 @@ class SyncController extends Notifier<SyncSession> {
 
   // Shared
 
-  void editBelow(LineEdit edit, {String text = ''}) => _edit(state.editBelow(edit, text: text));
+  void editLine(LineEdit edit, {String text = ''}) => _edit(state.editLine(edit, text: text));
 
   static double _round2(double n) => (n * 100).roundToDouble() / 100;
 }

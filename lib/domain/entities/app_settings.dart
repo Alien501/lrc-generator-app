@@ -13,13 +13,17 @@ enum WordSyncMethod {
 class AppSettings {
   const AppSettings({
     this.appearance = Appearance.system,
-    this.wordSyncMethod = WordSyncMethod.slide,
+    this.wordSyncMethod = WordSyncMethod.hold,
+    this.wordGuideSeen = false,
     this.reactionOffsetMs = 0,
     this.shareCard = const ShareCardStyle(),
   });
 
   final Appearance appearance;
   final WordSyncMethod wordSyncMethod;
+
+  /// Whether "How to sync" has been shown once for word by word.
+  final bool wordGuideSeen;
 
   /// How late the user's taps land; every new stamp is moved this much earlier.
   final int reactionOffsetMs;
@@ -32,11 +36,13 @@ class AppSettings {
   AppSettings copyWith({
     Appearance? appearance,
     WordSyncMethod? wordSyncMethod,
+    bool? wordGuideSeen,
     int? reactionOffsetMs,
     ShareCardStyle? shareCard,
   }) => AppSettings(
     appearance: appearance ?? this.appearance,
     wordSyncMethod: wordSyncMethod ?? this.wordSyncMethod,
+    wordGuideSeen: wordGuideSeen ?? this.wordGuideSeen,
     reactionOffsetMs: reactionOffsetMs ?? this.reactionOffsetMs,
     shareCard: shareCard ?? this.shareCard,
   );

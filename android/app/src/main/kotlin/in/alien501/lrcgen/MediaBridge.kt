@@ -28,7 +28,10 @@ import java.util.concurrent.Executors
  * MediaStore answers "which songs are there"; jaudiotagger reads and writes the lyrics tag;
  * audio handed over by other apps ("Open with", "Share") is passed on to Dart.
  */
-class MediaBridge(private val context: Context) : MethodChannel.MethodCallHandler {
+class MediaBridge(
+    private val context: Context,
+    private val keepScreenOn: (Boolean) -> Unit,
+) : MethodChannel.MethodCallHandler {
     private val worker = Executors.newSingleThreadExecutor()
 
     // Thumbnails get their own threads so the song list never waits behind a lyrics scan.
@@ -54,6 +57,10 @@ class MediaBridge(private val context: Context) : MethodChannel.MethodCallHandle
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "sdkInt" -> result.success(Build.VERSION.SDK_INT)
+            "keepScreenOn" -> {
+                keepScreenOn(call.argument<Boolean>("on")!!)
+                result.success(null)
+            }
             "querySongs" -> runInBackground(result) { querySongs() }
             "readLyricsTag" -> runInBackground(result) { readLyricsTag(call.argument<String>("path")!!) }
             "writeLyricsTag" -> runInBackground(result) {

@@ -10,6 +10,7 @@ import '../data/android/media_artwork.dart';
 import '../data/android/media_channel.dart';
 import '../data/android/media_store_song_library.dart';
 import '../data/android/storage_access.dart';
+import '../data/android/window_screen_awake.dart';
 import '../data/drafts/file_draft_store.dart';
 import '../data/file_picker_audio_picker.dart';
 import '../data/just_audio_player.dart';
@@ -18,6 +19,7 @@ import '../data/remote/lrc_red_search.dart';
 import '../data/remote/lrclib_search.dart';
 import '../data/remote/remote_json.dart';
 import '../data/remote/unison_search.dart';
+import '../data/remote/website_update_feed.dart';
 import '../data/settings/prefs_settings_store.dart';
 import '../data/share_plus_image_share.dart';
 import '../domain/entities/lyrics_status.dart';
@@ -32,9 +34,11 @@ import '../domain/repositories/library_cache.dart';
 import '../domain/repositories/lyrics_search.dart';
 import '../domain/repositories/lyrics_status_scanner.dart';
 import '../domain/repositories/lyrics_store.dart';
+import '../domain/repositories/screen_awake.dart';
 import '../domain/repositories/settings_store.dart';
 import '../domain/repositories/song_library.dart';
 import '../domain/repositories/storage_permission.dart';
+import '../domain/repositories/update_feed.dart';
 
 /// The only place that knows which implementation backs each domain interface.
 
@@ -43,6 +47,8 @@ final _mediaChannelProvider = Provider((ref) => MediaChannel());
 final storagePermissionProvider = Provider<StoragePermission>((ref) => StorageAccess(ref.watch(_mediaChannelProvider)));
 
 final songLibraryProvider = Provider<SongLibrary>((ref) => MediaStoreSongLibrary(ref.watch(_mediaChannelProvider)));
+
+final screenAwakeProvider = Provider<ScreenAwake>((ref) => WindowScreenAwake(ref.watch(_mediaChannelProvider)));
 
 final lyricsStatusScannerProvider = Provider<LyricsStatusScanner>(
   (ref) => AndroidLyricsStatusScanner(ref.watch(_mediaChannelProvider)),
@@ -69,6 +75,12 @@ final lyricsSearchesProvider = Provider<List<LyricsSearch>>((ref) {
   ref.onDispose(client.close);
   final remote = RemoteJson(client);
   return [LrcRedSearch(remote), UnisonSearch(remote), LrclibSearch(remote)];
+});
+
+final updateFeedProvider = Provider<UpdateFeed>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return WebsiteUpdateFeed(client);
 });
 
 final audioPlayerProvider = Provider<AudioPlayer>((ref) {

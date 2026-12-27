@@ -16,6 +16,7 @@ class PrefsSettingsStore implements SettingsStore {
       appearance: Appearance.values.asNameMap()[await _prefs.getString('appearance')] ?? defaults.appearance,
       wordSyncMethod:
           WordSyncMethod.values.asNameMap()[await _prefs.getString('wordSyncMethod')] ?? defaults.wordSyncMethod,
+      wordGuideSeen: await _prefs.getBool('wordGuideSeen') ?? defaults.wordGuideSeen,
       reactionOffsetMs: await _prefs.getInt('reactionOffsetMs') ?? defaults.reactionOffsetMs,
       shareCard: ShareCardStyle(
         background:
@@ -32,6 +33,7 @@ class PrefsSettingsStore implements SettingsStore {
   Future<void> save(AppSettings settings) async {
     await _prefs.setString('appearance', settings.appearance.name);
     await _prefs.setString('wordSyncMethod', settings.wordSyncMethod.name);
+    await _prefs.setBool('wordGuideSeen', settings.wordGuideSeen);
     await _prefs.setInt('reactionOffsetMs', settings.reactionOffsetMs);
     await _prefs.setString('card.background', settings.shareCard.background.name);
     await _prefs.setString('card.shape', settings.shareCard.shape.name);

@@ -2,8 +2,9 @@ import '../entities/lyric_line.dart';
 import '../entities/lyrics_credit.dart';
 import '../entities/singer.dart';
 import '../formats/parsed_lyrics.dart';
+import 'word_editing.dart';
 
-enum LineEdit { insertBelow, duplicateBelow, removeBelow }
+enum LineEdit { insertBelow, duplicate, remove }
 
 /// Everything about syncing one song's lyrics. Immutable: every action returns a new session.
 ///
@@ -57,8 +58,13 @@ class SyncSession {
       _copy(lines: parsePlain(text), loadedSynced: false, activeLine: _startLine(mode), tracker: 0);
 
   /// Switching modes starts over at the top; staying in the same mode keeps the place (for resumed drafts).
-  SyncSession withMode(SyncMode mode) =>
-      mode == this.mode ? this : _copy(mode: mode, activeLine: _startLine(mode), tracker: 0);
+  /// Word mode starts at the first line with words; blank ones have nothing to sync.
+  SyncSession withMode(SyncMode mode) {
+    if (mode == this.mode) return this;
+    if (mode == SyncMode.line) return _copy(mode: mode, activeLine: -1, tracker: 0);
+    final first = lines.indexWhere((l) => !l.isBlank);
+    return _copy(mode: mode).goToLine(first < 0 ? 0 : first);
+  }
 
   // Line by line
 
@@ -83,7 +89,14 @@ class SyncSession {
 
   SyncSession startEditing(int? index) => _copy(editingLine: index);
 
-  SyncSession rename(int index, String text) => _copy(lines: _replace(index, lines[index].withText(text)));
+  /// [from] is the line's words before typing began, so timing is not lost half way through an edit.
+  SyncSession rename(int index, String text, {List<Word>? from}) {
+    final line = lines[index];
+    final words = rewriteWords(from ?? line.words, text);
+    return _copy(
+      lines: _replace(index, LyricLine(text: text, time: line.time, words: words, singer: line.singer)),
+    );
+  }
 
   /// Index of the last line that has started by [position], or -1.
   int lineAt(double position) {
@@ -118,14 +131,25 @@ class SyncSession {
   /// When the tracker is released: moves on once the whole line has been slid through.
   SyncSession finishTrack() {
     final words = current?.words ?? const [];
-    if (words.isEmpty || words.last.end == null || activeLine >= lines.length - 1) return this;
-    return _copy(activeLine: activeLine + 1, tracker: 0);
+    return words.isEmpty || words.last.end == null ? this : _advance();
+  }
+
+  /// On to the next line that has words. Stays on the last one.
+  SyncSession _advance() {
+    final next = lines.indexWhere((l) => !l.isBlank, activeLine + 1);
+    return next < 0 ? this : goToLine(next);
+  }
+
+  /// The next line after this one that still needs timing, or null.
+  int? get nextUnsynced {
+    final next = lines.indexWhere((l) => !l.isBlank && !l.isSynced(mode), activeLine + 1);
+    return next < 0 ? null : next;
   }
 
   SyncSession resetCurrentWords() {
     final line = current;
     if (line == null || line.words.every((w) => w.time == null && w.end == null)) return this;
-    final cleared = [for (final w in line.words) Word(w.text)];
+    final cleared = [for (final w in line.words) w.stamped(time: null, end: null)];
     return _copy(lines: _replace(activeLine, line.withWords(cleared)), tracker: 0);
   }
 
@@ -167,24 +191,29 @@ class SyncSession {
       tracker: WordSpan.of(line.words)[index].end.toDouble(),
     );
     final lastWord = index == line.words.length - 1;
-    return lastWord && activeLine < lines.length - 1 ? updated._copy(activeLine: activeLine + 1, tracker: 0) : updated;
+    return lastWord ? updated._advance() : updated;
   }
 
-  /// Clears the last stamped word, stepping back to the previous line when this one has none.
-  SyncSession undoHold() {
+  // One word at a time: its timing, and its syllables
+
+  SyncSession nudgeWordStart(int index, double delta) => _editWords((words) => nudgeStart(words, index, delta));
+
+  SyncSession nudgeWordEnd(int index, double delta) => _editWords((words) => nudgeEnd(words, index, delta));
+
+  /// Cuts a word into syllables after its first [at] letters.
+  SyncSession split(int index, int at) => _editWords((words) => splitWord(words, index, at));
+
+  /// Joins a syllable with the one after it.
+  SyncSession join(int index) => _editWords((words) => joinWord(words, index));
+
+  SyncSession _editWords(List<Word> Function(List<Word> words) edit) {
     final line = current;
     if (line == null) return this;
-    final last = line.words.lastIndexWhere((w) => w.time != null);
-    if (last < 0) {
-      if (activeLine == 0) return this;
-      final previous = _copy(activeLine: activeLine - 1);
-      return previous.current!.words.any((w) => w.time != null) ? previous.undoHold() : previous;
-    }
-    final cleared = _with(line.words, last, line.words[last].stamped(time: null, end: null));
-    return _copy(
-      lines: _replace(activeLine, line.withWords(cleared)),
-      tracker: WordSpan.of(line.words)[last].start.toDouble(),
-    );
+    final words = edit(line.words);
+    if (identical(words, line.words)) return this;
+    // The line starts with its first word, wherever that moves to.
+    final edited = line.withWords(words).withTime(line.time == null ? null : words.first.time ?? line.time);
+    return _copy(lines: _replace(activeLine, edited), tracker: trackerFor(edited));
   }
 
   static List<Word> _with(List<Word> words, int index, Word word) => [
@@ -193,7 +222,8 @@ class SyncSession {
 
   SyncSession goToLine(int index) {
     if (lines.isEmpty) return this;
-    return _copy(activeLine: index.clamp(0, lines.length - 1), tracker: 0);
+    final target = index.clamp(0, lines.length - 1);
+    return _copy(activeLine: target, tracker: trackerFor(lines[target]));
   }
 
   /// Moves every stamp by [delta] seconds, for lyrics that are all a little early or late.
@@ -222,22 +252,26 @@ class SyncSession {
   SyncSession renameSinger(String id, String name) =>
       _copy(singers: [for (final s in singers) s.id == id ? s.renamed(name) : s]);
 
-  // Shared line tools
+  // Shared line tools: insert below the active line, or duplicate or remove it
 
-  SyncSession editBelow(LineEdit edit, {String text = ''}) {
+  SyncSession editLine(LineEdit edit, {String text = ''}) {
     final body = lines.isNotEmpty && lines.last.isBlank ? lines.sublist(0, lines.length - 1) : [...lines];
     final anchor = activeLine < 0 ? -1 : activeLine;
     switch (edit) {
       case LineEdit.insertBelow:
         body.insert(anchor + 1, LyricLine.untimed(text));
-      case LineEdit.duplicateBelow:
+      case LineEdit.duplicate:
         if (anchor < 0 || anchor >= body.length) return this;
         body.insert(anchor + 1, LyricLine.untimed(body[anchor].text).withSinger(body[anchor].singer));
-      case LineEdit.removeBelow:
-        if (anchor + 1 >= body.length) return this;
-        body.removeAt(anchor + 1);
+      case LineEdit.remove:
+        if (anchor < 0 || anchor >= body.length) return this;
+        body.removeAt(anchor);
     }
-    return _copy(lines: [...body, LyricLine.untimed('')]);
+    final all = [...body, LyricLine.untimed('')];
+    // Removing the last line leaves the one before it active.
+    final active = edit == LineEdit.remove && activeLine >= body.length ? body.length - 1 : activeLine;
+    if (mode == SyncMode.line) return _copy(lines: all, activeLine: active);
+    return _copy(lines: all).goToLine(active);
   }
 
   LyricLine? _lineAt(int index) => index >= 0 && index < lines.length ? lines[index] : null;

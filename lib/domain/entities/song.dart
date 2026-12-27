@@ -17,6 +17,9 @@ class Song {
   factory Song.fromFile({required String path, required String title, required bool isCopy}) =>
       Song(id: -1, title: title, artist: '', album: '', path: path, duration: Duration.zero, isCopy: isCopy);
 
+  /// What the library calls an artist it does not know.
+  static const unknownArtist = 'Unknown artist';
+
   final int id;
   final String title;
   final String artist;

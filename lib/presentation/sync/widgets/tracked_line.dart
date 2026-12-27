@@ -6,12 +6,22 @@ import '../../../domain/entities/lyric_line.dart';
 import '../../player/player_controller.dart';
 
 /// Each word fills left to right as the tracker passes over it; a word that has been left stays filled.
-/// Tapping a stamped word plays from it.
+/// Tapping a word goes to its time and opens it for editing.
 class TrackedLine extends ConsumerWidget {
-  const TrackedLine({super.key, required this.line, required this.tracker});
+  const TrackedLine({
+    super.key,
+    required this.line,
+    required this.tracker,
+    required this.selected,
+    required this.onSelect,
+  });
 
   final LyricLine line;
   final double tracker;
+
+  /// Index of the word being edited.
+  final int? selected;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,16 +31,30 @@ class TrackedLine extends ConsumerWidget {
       onTap: () {
         final time = line.words[i].time;
         if (time != null) ref.read(playerProvider.notifier).seek(time);
+        onSelect(i);
       },
-      child: _FilledWord(
-        text: line.words[i].text,
-        fill: _fill(line.words[i], spans[i]),
-        background: line.words[i].background,
+      child: Container(
+        decoration: BoxDecoration(
+          color: i == selected ? context.colors.secondary : null,
+          borderRadius: BorderRadius.circular(3),
+        ),
+        foregroundDecoration: i == selected
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: context.colors.activeBorder, width: 1.5),
+              )
+            : null,
+        child: _FilledWord(
+          text: line.words[i].text,
+          fill: _fill(line.words[i], spans[i]),
+          background: line.words[i].background,
+        ),
       ),
     );
 
     return Wrap(
-      spacing: 6,
+      alignment: WrapAlignment.center,
+      spacing: 7,
       runSpacing: 4,
       children: [
         for (final group in LyricLine.groupsOf(line.words))

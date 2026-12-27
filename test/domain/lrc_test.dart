@@ -55,6 +55,30 @@ void main() {
     });
   });
 
+  group('who sings', () {
+    test('v1: marks set the singer instead of showing as words', () {
+      final parsed = parseLyrics(
+        '[00:01.00]v1: Hello there\n[00:02.00]v2: <00:02.00>Hi<00:02.50>\n[00:03.00]V3:Hey\n[00:04.00]version: 1',
+      );
+
+      expect(parsed.lines.take(4).map((l) => (l.singer, l.text)), [
+        ('v1', 'Hello there'),
+        ('v2', 'Hi'),
+        ('v3', 'Hey'),
+        (null, 'version: 1'),
+      ]);
+      expect(parsed.singers.firstWhere((s) => s.id == 'v3').name, 'Singer 3');
+    });
+
+    test('background rows become background vocals', () {
+      final line = parseLyrics(
+        '[00:01.00]v2: <00:01.00>Stay<00:02.00>\n[bg: <00:01.50>ooh <00:01.80>ooh<00:02.10>]',
+      ).lines[1];
+
+      expect((line.text, line.singer, line.time, line.isBackground), ('ooh ooh', 'v2', 1.5, true));
+    });
+  });
+
   group('formatLrcTime', () {
     test('pads minutes, seconds and milliseconds', () {
       expect(formatLrcTime(65.0425), '01:05.043');
@@ -71,7 +95,7 @@ void main() {
 
       expect(lrc, contains('[ti:Song]'));
       expect(lrc, contains('[ar:Band]'));
-      expect(lrc, contains('[al:Album]'));
+      expect(lrc, isNot(contains('[al:')), reason: 'nothing is made up when it is unknown');
       expect(lrc, contains('[00:01.000]One'));
       expect(lrc, isNot(contains('Two')));
     });

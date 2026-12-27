@@ -8,10 +8,10 @@ import '../../../domain/entities/song.dart';
 import '../../../domain/sync/sync_session.dart';
 import '../sync_controller.dart';
 import '../../preview/preview_screen.dart';
-import 'singer_sheet.dart';
+import 'voice_button.dart';
 
-/// Port of the web `LyricUtils`: add an instrumental, blank or duplicate line below, remove the one below,
-/// preview, and set who sings the active line.
+/// Port of the web `LyricUtils`: add an instrumental or blank line below, duplicate or remove
+/// the active line, preview, and set who sings it. Line by line only; word by word has [WordTools].
 class LineTools extends ConsumerWidget {
   const LineTools({super.key, required this.song});
 
@@ -20,6 +20,7 @@ class LineTools extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.read(syncProvider.notifier);
+    final atStart = ref.watch(syncProvider.select((s) => s.activeLine < 0));
 
     return Column(
       spacing: 8,
@@ -31,28 +32,28 @@ class LineTools extends ConsumerWidget {
             ButtonGroup(
               children: [
                 AppButton(
-                  onPressed: () => sync.editBelow(LineEdit.insertBelow, text: '♪'),
+                  onPressed: () => sync.editLine(LineEdit.insertBelow, text: '♪'),
                   icon: AppIcons.musicNote,
                   variant: ButtonVariant.secondary,
                   tooltip: 'Insert instrumental line below',
                 ),
                 AppButton(
-                  onPressed: () => sync.editBelow(LineEdit.insertBelow),
+                  onPressed: () => sync.editLine(LineEdit.insertBelow),
                   icon: AppIcons.lineAdd,
                   variant: ButtonVariant.secondary,
                   tooltip: 'Insert blank line below',
                 ),
                 AppButton(
-                  onPressed: () => sync.editBelow(LineEdit.duplicateBelow),
+                  onPressed: atStart ? null : () => sync.editLine(LineEdit.duplicate),
                   icon: AppIcons.duplicate,
                   variant: ButtonVariant.secondary,
-                  tooltip: 'Duplicate line below',
+                  tooltip: 'Duplicate this line',
                 ),
                 AppButton(
-                  onPressed: () => sync.editBelow(LineEdit.removeBelow),
+                  onPressed: atStart ? null : () => sync.editLine(LineEdit.remove),
                   icon: AppIcons.lineRemove,
                   variant: ButtonVariant.secondary,
-                  tooltip: 'Remove line below',
+                  tooltip: 'Remove this line',
                 ),
               ],
             ),
@@ -64,31 +65,8 @@ class LineTools extends ConsumerWidget {
             ),
           ],
         ),
-        const _VoiceRow(),
+        const VoiceButton(),
       ],
-    );
-  }
-}
-
-/// The active line's singer and background flag; tap to change them.
-class _VoiceRow extends ConsumerWidget {
-  const _VoiceRow();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final index = ref.watch(syncProvider.select((s) => s.activeLine));
-    final line = ref.watch(syncProvider.select((s) => s.current));
-    final singers = ref.watch(syncProvider.select((s) => s.singers));
-    final singer = singers.where((s) => s.id == line?.singer).firstOrNull;
-    final label = [singer?.name ?? 'No singer', if (line?.isBackground ?? false) 'Background'].join(' · ');
-
-    return AppButton(
-      onPressed: line == null ? null : () => SingerSheet.show(context, index),
-      icon: AppIcons.mic,
-      label: label,
-      variant: ButtonVariant.outline,
-      height: 32,
-      tooltip: 'Who sings this line',
     );
   }
 }

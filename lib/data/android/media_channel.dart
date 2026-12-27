@@ -8,6 +8,8 @@ class MediaChannel {
 
   Future<int> sdkInt() async => await _channel.invokeMethod<int>('sdkInt') ?? 0;
 
+  Future<void> keepScreenOn(bool on) => _channel.invokeMethod<void>('keepScreenOn', {'on': on});
+
   Future<List<Map<String, Object?>>> querySongs() async {
     final rows = await _channel.invokeListMethod<Map<Object?, Object?>>('querySongs') ?? const [];
     return [for (final row in rows) row.cast<String, Object?>()];

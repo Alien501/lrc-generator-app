@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lrc_generator/domain/entities/app_settings.dart';
+import 'package:lrc_generator/domain/entities/lyric_line.dart';
 import 'package:lrc_generator/domain/entities/lyrics_status.dart';
 import 'package:lrc_generator/domain/entities/song.dart';
 import 'package:lrc_generator/domain/repositories/audio_player.dart';
@@ -130,6 +131,65 @@ void main() {
 
     expect(drafts.drafts, isEmpty);
     expect(container.read(syncProvider).activeLine, -1);
+  });
+
+  group('undo and redo', () {
+    ({bool canUndo, bool canRedo}) history() => container.read(syncHistoryProvider);
+    SyncSession session() => container.read(syncProvider);
+
+    test('one slide is one step, and redo brings it back', () async {
+      await sync().open(_song, _stored);
+      sync().setMode(SyncMode.word);
+      sync()
+        ..track(1)
+        ..track(2)
+        ..track(3)
+        ..finishTrack();
+      expect(session().activeLine, 1);
+
+      sync().undo();
+      expect((session().activeLine, session().lines.first.words.single.time), (0, null));
+      expect(history(), (canUndo: false, canRedo: true));
+
+      sync().redo();
+      expect(session().lines.first.words.single.time, 0);
+    });
+
+    test('a held word is one step', () async {
+      await sync().open(_song, _stored);
+      sync()
+        ..setMode(SyncMode.word)
+        ..holdStart()
+        ..holdEnd()
+        ..undo();
+
+      expect((session().activeLine, session().lines.first.words.single.time), (0, null));
+      expect(history().canUndo, isFalse);
+    });
+
+    test('a removed line comes back with its timing', () async {
+      await sync().open(_song, _stored);
+      player.now = const Duration(seconds: 3);
+      sync()
+        ..next()
+        ..editLine(LineEdit.remove);
+      expect(session().text, 'two');
+
+      sync().undo();
+      expect((session().text, session().lines.first.time), ('one\ntwo', 3));
+    });
+
+    test('typing is one step, and new lyrics start afresh', () async {
+      await sync().open(_song, _stored);
+      sync()
+        ..rename(0, 'on')
+        ..rename(0, 'only')
+        ..undo();
+      expect(session().lines.first.text, 'one');
+
+      sync().input('other');
+      expect(history(), (canUndo: false, canRedo: false));
+    });
   });
 
   test('stamps are moved earlier by the calibrated reaction time', () async {

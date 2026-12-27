@@ -74,9 +74,13 @@ class AppButton extends StatelessWidget {
               children: [
                 if (icon != null) AppIcon(icon!, color: foreground, size: height >= 48 ? 24 : 20),
                 if (label != null)
-                  Text(
-                    label!,
-                    style: TextStyle(color: foreground, fontSize: 14, fontWeight: FontWeight.w600),
+                  Flexible(
+                    child: Text(
+                      label!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: foreground, fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
                   ),
               ],
             ),

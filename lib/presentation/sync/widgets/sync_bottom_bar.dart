@@ -2,16 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_card.dart';
-import '../../../domain/entities/song.dart';
 import '../../player/widgets/music_player.dart';
-import 'line_tools.dart';
 
-/// Port of the web `MusicBarV2` + `SyncControls`: a floating card with the line tools and
-/// the mode's own [controls], sitting on top of the player bar.
+/// Port of the web `MusicBarV2` + `SyncControls`: a floating card with the mode's [tools]
+/// and main [controls], sitting on top of the player bar.
 class SyncBottomBar extends StatelessWidget {
-  const SyncBottomBar({super.key, required this.song, required this.controls});
+  const SyncBottomBar({super.key, required this.tools, required this.controls});
 
-  final Song song;
+  final Widget tools;
   final Widget controls;
 
   @override
@@ -25,9 +23,10 @@ class SyncBottomBar extends StatelessWidget {
             elevated: true,
             padding: const EdgeInsets.all(12),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
               children: [
-                LineTools(song: song),
+                tools,
                 controls,
               ],
             ),

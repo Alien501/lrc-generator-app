@@ -29,6 +29,7 @@ final playerProvider = NotifierProvider<PlayerController, PlayerState>(PlayerCon
 
 class PlayerController extends Notifier<PlayerState> {
   late AudioPlayer _player;
+  Timer? _part;
 
   @override
   PlayerState build() {
@@ -42,6 +43,7 @@ class PlayerController extends Notifier<PlayerState> {
       }),
     ];
     ref.onDispose(() {
+      _part?.cancel();
       for (final s in subscriptions) {
         s.cancel();
       }
@@ -53,17 +55,35 @@ class PlayerController extends Notifier<PlayerState> {
   double get currentTime => _seconds(_player.position);
 
   Future<void> open(Song song) async {
+    _part?.cancel();
     await _player.pause();
     final duration = await _player.open(song.path) ?? song.duration;
     await _player.setSpeed(1);
     state = PlayerState(duration: _seconds(duration));
   }
 
-  void toggle() => state.playing ? _player.pause() : _player.play();
+  void toggle() {
+    _part?.cancel();
+    state.playing ? _player.pause() : _player.play();
+  }
 
-  void pause() => _player.pause();
+  void pause() {
+    _part?.cancel();
+    _player.pause();
+  }
+
+  /// Plays from [start] and stops at [end], to hear one word. The player's own position is
+  /// watched rather than a clock, so it is right at any speed.
+  void playPart(double start, double end) {
+    seek(start);
+    _player.play();
+    _part = Timer.periodic(const Duration(milliseconds: 15), (_) {
+      if (currentTime >= end) pause();
+    });
+  }
 
   void seek(double seconds) {
+    _part?.cancel();
     final clamped = seconds.clamp(0, state.duration > 0 ? state.duration : seconds).toDouble();
     _player.seek(Duration(microseconds: (clamped * 1e6).round()));
     state = state.copyWith(position: clamped);

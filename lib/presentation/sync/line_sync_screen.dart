@@ -8,9 +8,10 @@ import '../../domain/entities/lyric_line.dart';
 import '../../domain/entities/song.dart';
 import '../fetch/widgets/credit_line.dart';
 import 'sync_controller.dart';
+import 'widgets/line_tools.dart';
 import 'widgets/lyric_card.dart';
 import 'widgets/sync_bottom_bar.dart';
-import 'widgets/sync_top_bar.dart';
+import 'widgets/sync_editor_bar.dart';
 
 /// Tap ↓ as each line starts. Every line is listed with its timestamp, which can be nudged.
 class LineSyncScreen extends ConsumerStatefulWidget {
@@ -59,7 +60,7 @@ class _LineSyncScreenState extends ConsumerState<LineSyncScreen> {
         bottom: false,
         child: Column(
           children: [
-            SyncTopBar(song: widget.song),
+            SyncEditorBar(song: widget.song),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 48),
@@ -79,7 +80,10 @@ class _LineSyncScreenState extends ConsumerState<LineSyncScreen> {
                 ),
               ),
             ),
-            SyncBottomBar(song: widget.song, controls: const _LineControls()),
+            SyncBottomBar(
+              tools: LineTools(song: widget.song),
+              controls: const Center(child: _LineControls()),
+            ),
           ],
         ),
       ),
@@ -101,14 +105,14 @@ class _LineControls extends ConsumerWidget {
           onPressed: atStart ? null : sync.previous,
           icon: AppIcons.chevronUp,
           height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 52),
           tooltip: 'Back one line',
         ),
         AppButton(
           onPressed: sync.next,
           icon: AppIcons.chevronDown,
           height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 52),
           tooltip: 'Next line starts now',
         ),
       ],

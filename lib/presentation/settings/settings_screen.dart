@@ -17,6 +17,7 @@ import 'settings_controller.dart';
 import 'widgets/developer_card.dart';
 import 'widgets/permission_tile.dart';
 import 'widgets/settings_section.dart';
+import 'widgets/update_row.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -100,13 +101,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  const SettingsSection(title: 'Updates', children: [UpdateRow()]),
+                  const SizedBox(height: 16),
                   const SettingsSection(title: 'On the web', children: [_Website()]),
                   const SizedBox(height: 16),
                   const SettingsSection(title: 'Lyrics sources', children: [_LyricsSources()]),
                   const SizedBox(height: 16),
                   const SettingsSection(title: 'About the developer', children: [DeveloperCard()]),
-                  const SizedBox(height: 16),
-                  const _Version(),
                 ],
               ),
             ),
@@ -141,21 +142,6 @@ class _TopBar extends StatelessWidget {
           const Text('Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ],
       ),
-    );
-  }
-}
-
-class _Version extends ConsumerWidget {
-  const _Version();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final version = ref.watch(appVersionProvider).value;
-
-    return Text(
-      version == null ? 'LRC Generator' : 'LRC Generator · v$version',
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
     );
   }
 }

@@ -29,7 +29,7 @@ class RemoteJson {
     return switch (response.statusCode) {
       200 => utf8.decode(response.bodyBytes),
       404 => null,
-      429 => throw LyricsSearchException('$provider is busy. Try again in a minute.'),
+      429 => throw LyricsBusyException('$provider is busy. Try again in a minute.'),
       _ => throw LyricsSearchException('$provider answered ${response.statusCode}.'),
     };
   }

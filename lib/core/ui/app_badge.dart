@@ -25,9 +25,13 @@ class AppBadge extends StatelessWidget {
         spacing: 4,
         children: [
           if (icon != null) AppIcon(icon!, color: color, size: 12),
-          Text(
-            label,
-            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),

@@ -14,7 +14,16 @@ class Word {
   Word stamped({required double? time, required double? end}) =>
       Word(text, time: time, end: end, joinsNext: joinsNext, background: background);
 
-  Word joined() => Word(text, time: time, end: end, joinsNext: true, background: background);
+  Word joined() => copyWith(joinsNext: true);
+
+  /// For everything but clearing a time, which [stamped] does.
+  Word copyWith({String? text, double? time, double? end, bool? joinsNext}) => Word(
+    text ?? this.text,
+    time: time ?? this.time,
+    end: end ?? this.end,
+    joinsNext: joinsNext ?? this.joinsNext,
+    background: background,
+  );
 
   Word withBackground(bool background) =>
       Word(text, time: time, end: end, joinsNext: joinsNext, background: background);
@@ -38,6 +47,10 @@ class LyricLine {
 
   bool get isBlank => text.isEmpty;
 
+  /// Whether every part that needs a time has one.
+  bool isSynced(SyncMode mode) =>
+      mode == SyncMode.line ? time != null : words.isNotEmpty && words.every((w) => w.time != null);
+
   bool get isBackground => words.isNotEmpty && words.every((w) => w.background);
 
   double? get firstWordTime {
@@ -50,13 +63,6 @@ class LyricLine {
   double? get lastWordEnd => words.isEmpty ? null : words.last.end;
 
   LyricLine withTime(double? time) => LyricLine(text: text, time: time, words: words, singer: singer);
-
-  LyricLine withText(String text) => LyricLine(
-    text: text,
-    time: time,
-    words: [for (final w in wordsOf(text)) w.withBackground(isBackground)],
-    singer: singer,
-  );
 
   LyricLine withWords(List<Word> words) => LyricLine(text: text, time: time, words: words, singer: singer);
 

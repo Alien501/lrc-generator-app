@@ -17,3 +17,8 @@ class LyricsSearchException implements Exception {
   @override
   String toString() => message;
 }
+
+/// The provider asked for fewer requests; trying again a little later will work.
+class LyricsBusyException extends LyricsSearchException {
+  const LyricsBusyException(super.message);
+}

@@ -4,12 +4,15 @@ import '../../domain/repositories/lyrics_search.dart';
 import '../../domain/search/result_ranking.dart';
 import 'remote_json.dart';
 
-/// lrclib.net: free and open. Search results already carry the lyrics, so fetching needs no request.
+/// lrclib.net: free and open. Search results already carry the lyrics, so fetching usually needs no request.
 class LrclibSearch implements LyricsSearch {
   LrclibSearch(this._remote);
 
   final RemoteJson _remote;
   final _lyrics = <String, String>{};
+
+  /// A batch of songs brings in thousands of results; older ones are asked for again if needed.
+  static const _keepAtMost = 400;
 
   @override
   LyricsProvider get provider => LyricsProvider.lrclib;
@@ -29,6 +32,7 @@ class LrclibSearch implements LyricsSearch {
   bool _keep(Map<String, Object?> row) {
     final lyrics = row['syncedLyrics'] as String? ?? row['plainLyrics'] as String?;
     if (lyrics == null || lyrics.trim().isEmpty) return false;
+    if (_lyrics.length >= _keepAtMost) _lyrics.remove(_lyrics.keys.first);
     _lyrics['${row['id']}'] = lyrics;
     return true;
   }
@@ -46,8 +50,12 @@ class LrclibSearch implements LyricsSearch {
 
   @override
   Future<FetchedLyrics> fetch(LyricsResult result) async {
-    final content = _lyrics[result.id];
-    if (content == null) throw const LyricsSearchException('Search again to load these lyrics.');
+    if (!_lyrics.containsKey(result.id)) {
+      final uri = Uri.https('lrclib.net', '/api/get/${result.id}');
+      final row = await _remote.get(uri, provider: provider.label) as Map<String, Object?>?;
+      if (row == null || !_keep(row)) throw const LyricsSearchException('LRCLIB has no lyrics for this song.');
+    }
+    final content = _lyrics[result.id]!;
     return FetchedLyrics(
       content: content,
       extension: result.timing == ResultTiming.plain ? 'txt' : 'lrc',

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/ui/app_button.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../sync_controller.dart';
 
 /// Port of the web `WordByWordControl`: a wide slider over the active line's characters,
-/// with a dot where each word starts, and a button to redo the line.
+/// with a dot where each word starts.
 class WordTracker extends ConsumerWidget {
   const WordTracker({super.key});
 
@@ -25,11 +23,7 @@ class WordTracker extends ConsumerWidget {
     final max = length < 1 ? 1.0 : length.toDouble();
     final spans = words == null ? const <WordSpan>[] : WordSpan.of(words);
 
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: Stack(
+    return Stack(
             alignment: Alignment.center,
             children: [
               Positioned.fill(
@@ -77,16 +71,7 @@ class WordTracker extends ConsumerWidget {
                 ),
               ),
             ],
-          ),
-        ),
-        AppButton.icon(
-          onPressed: sync.resetCurrentLine,
-          icon: AppIcons.restartLine,
-          variant: ButtonVariant.primary,
-          tooltip: 'Redo this line',
-        ),
-      ],
-    );
+          );
   }
 }
 

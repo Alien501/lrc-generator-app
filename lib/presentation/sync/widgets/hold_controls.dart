@@ -2,98 +2,115 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/ui/app_button.dart';
 import '../sync_controller.dart';
 
-/// Word sync by holding: press when a word starts, release when it ends. Undo steps back a word.
-class HoldControls extends ConsumerWidget {
+/// Word sync by holding: press when a word starts, release when it ends. On a line that is done,
+/// it becomes the way to the next one that is not.
+class HoldControls extends ConsumerStatefulWidget {
   const HoldControls({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sync = ref.read(syncProvider.notifier);
-
-    return Row(
-      spacing: 8,
-      children: [
-        AppButton.icon(
-          onPressed: sync.undoHold,
-          icon: AppIcons.undo,
-          variant: ButtonVariant.secondary,
-          height: 56,
-          tooltip: 'Undo last word',
-        ),
-        const Expanded(child: _HoldPad()),
-        AppButton.icon(
-          onPressed: sync.resetCurrentLine,
-          icon: AppIcons.restartLine,
-          height: 56,
-          tooltip: 'Redo this line',
-        ),
-      ],
-    );
-  }
+  ConsumerState<HoldControls> createState() => _HoldControlsState();
 }
 
-class _HoldPad extends ConsumerStatefulWidget {
-  const _HoldPad();
+class _HoldControlsState extends ConsumerState<HoldControls> {
+  /// The finger that is holding, so a second one cannot end the word.
+  int? _pointer;
 
-  @override
-  ConsumerState<_HoldPad> createState() => _HoldPadState();
-}
-
-class _HoldPadState extends ConsumerState<_HoldPad> {
-  bool _held = false;
-
-  void _press() {
+  void _press(int pointer) {
+    if (_pointer != null) return;
     HapticFeedback.selectionClick();
-    setState(() => _held = true);
+    setState(() => _pointer = pointer);
     ref.read(syncProvider.notifier).holdStart();
   }
 
-  void _release() {
-    if (!_held) return;
-    setState(() => _held = false);
+  void _release(int pointer) {
+    if (_pointer != pointer) return;
+    setState(() => _pointer = null);
     ref.read(syncProvider.notifier).holdEnd();
   }
 
   @override
   Widget build(BuildContext context) {
-    final next = ref.watch(
+    final held = _pointer != null;
+    final word = ref.watch(
       syncProvider.select((s) {
         final index = s.nextHeldWord;
         return index == null ? null : s.current!.words[index].text;
       }),
     );
-    final label = _held ? 'Release when it ends' : (next == null ? 'Line done' : 'Hold for "$next"');
+    if (word == null && !held) return const _NextLine();
 
     return Listener(
-      onPointerDown: next == null ? null : (_) => _press(),
-      onPointerUp: (_) => _release(),
-      onPointerCancel: (_) => _release(),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        height: 56,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: _held ? context.colors.primary : context.colors.secondary,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: context.colors.border),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: _held ? context.colors.primaryForeground : context.colors.primary,
-          ),
-        ),
+      onPointerDown: (e) => _press(e.pointer),
+      onPointerUp: (e) => _release(e.pointer),
+      onPointerCancel: (e) => _release(e.pointer),
+      child: _Pad(
+        caption: held ? 'Let go when it ends' : 'Hold while you hear',
+        text: word,
+        background: held ? context.colors.foreground : context.colors.primary,
+        foreground: held ? context.colors.page : context.colors.primaryForeground,
       ),
     );
   }
+}
+
+class _NextLine extends ConsumerWidget {
+  const _NextLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final next = ref.watch(syncProvider.select((s) => s.nextUnsynced));
+    final text = ref.watch(syncProvider.select((s) => next == null ? null : s.lines[next].text));
+
+    return GestureDetector(
+      onTap: next == null ? null : () => ref.read(syncProvider.notifier).goToLine(next),
+      child: _Pad(
+        caption: next == null ? 'All done from here. Save it above.' : 'This line is done. Next:',
+        text: text,
+        background: context.colors.secondary,
+        foreground: context.colors.primary,
+      ),
+    );
+  }
+}
+
+class _Pad extends StatelessWidget {
+  const _Pad({required this.caption, required this.text, required this.background, required this.foreground});
+
+  final String caption;
+  final String? text;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 90),
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadius.md)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            caption,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: foreground.withValues(alpha: 0.7)),
+          ),
+          if (text case final text?)
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: foreground),
+            ),
+        ],
+      ),
+    ),
+  );
 }

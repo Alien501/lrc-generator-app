@@ -1,16 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../domain/entities/app_settings.dart';
 import '../library/library_controller.dart';
 import '../providers.dart';
 
 final storageGrantedProvider = AsyncNotifierProvider<StorageGrantedController, bool>(StorageGrantedController.new);
-
-final appVersionProvider = FutureProvider<String>((ref) async {
-  final info = await PackageInfo.fromPlatform();
-  return '${info.version} (${info.buildNumber})';
-});
 
 /// Whether storage access is granted, kept in step with the library when it changes here.
 class StorageGrantedController extends AsyncNotifier<bool> {

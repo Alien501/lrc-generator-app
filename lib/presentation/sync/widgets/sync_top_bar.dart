@@ -4,14 +4,12 @@ import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
 import '../../../domain/entities/song.dart';
-import '../../save/save_sheet.dart';
 
-/// Port of the web `TopBarV2`: back, song name, save.
+/// Back and the song's name. The sync screens have `SyncEditorBar` instead.
 class SyncTopBar extends StatelessWidget {
-  const SyncTopBar({super.key, required this.song, this.showSave = true});
+  const SyncTopBar({super.key, required this.song});
 
   final Song song;
-  final bool showSave;
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +49,8 @@ class SyncTopBar extends StatelessWidget {
               ],
             ),
           ),
-          if (showSave)
-            AppButton(onPressed: () => SaveSheet.show(context, song), icon: AppIcons.download, label: 'Save')
-          else
-            const SizedBox(width: 80),
+          // As wide as the button, so the title stays in the middle.
+          const SizedBox(width: 80),
         ],
       ),
     );

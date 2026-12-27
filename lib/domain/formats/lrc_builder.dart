@@ -4,10 +4,11 @@ import 'time_format.dart';
 
 String buildLrc(List<LyricLine> lines, SyncMode mode, LrcMeta meta) {
   final header = [
-    '[ti:${_or(meta.title, 'Title')}]',
-    '[ar:${_or(meta.artist, 'Artist')}]',
-    '[al:${_or(meta.album, 'Album')}]',
-    '[lr:${_or(meta.lyricist, 'Unknown')}]',
+    // Left out when unknown, or players would show a made-up value.
+    if (meta.title.trim().isNotEmpty) '[ti:${meta.title.trim()}]',
+    if (meta.artist.trim().isNotEmpty) '[ar:${meta.artist.trim()}]',
+    if (meta.album.trim().isNotEmpty) '[al:${meta.album.trim()}]',
+    if (meta.lyricist.trim().isNotEmpty) '[lr:${meta.lyricist.trim()}]',
     '[length:${_or(meta.length, '00:00')}]',
     '[by:${_or(meta.by, 'Generated with LRC Generator')}]',
     '[re:LRC Generator - ${mode == SyncMode.word ? 'Word-by-Word' : 'Line-by-Line'} Sync]',

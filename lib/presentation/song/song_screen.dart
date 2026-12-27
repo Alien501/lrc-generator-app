@@ -72,7 +72,7 @@ class _SongScreenState extends ConsumerState<SongScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            SyncTopBar(song: widget.song, showSave: false),
+            SyncTopBar(song: widget.song),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),

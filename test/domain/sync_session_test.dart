@@ -44,7 +44,7 @@ void main() {
 
   group('word by word', () {
     test('sliding past words stamps their start and end, then finishing moves on', () {
-      var s = plain('hi you').withMode(SyncMode.word);
+      var s = plain('hi you\nnext').withMode(SyncMode.word);
       expect(s.activeLine, 0);
 
       s = s.track(1, 10);
@@ -90,17 +90,18 @@ void main() {
   });
 
   group('line tools', () {
-    test('insert, duplicate and remove act on the line below the active one', () {
+    test('insert goes below the active line; duplicate and remove act on it', () {
       var s = plain('a\nb').next(1);
 
-      s = s.editBelow(LineEdit.insertBelow, text: '♪');
+      s = s.editLine(LineEdit.insertBelow, text: '♪');
       expect(s.text, 'a\n♪\nb');
 
-      s = s.editBelow(LineEdit.duplicateBelow);
+      s = s.editLine(LineEdit.duplicate);
       expect(s.text, 'a\na\n♪\nb');
 
-      s = s.editBelow(LineEdit.removeBelow);
+      s = s.editLine(LineEdit.remove);
       expect(s.text, 'a\n♪\nb');
+      expect(s.lines.first.time, isNull, reason: 'the timed line is the one that went');
       expect(s.lines.last.isBlank, isTrue);
     });
 
@@ -146,17 +147,58 @@ void main() {
       expect(s.current!.words.first.end, 1.2);
     });
 
-    test('undo clears the last word, then steps back into the previous line', () {
-      var s = words('a\nb c').holdStart(1).holdEnd(1.5).holdStart(2).holdEnd(2.5);
-      expect(s.activeLine, 1);
+    test('blank lines are skipped, and never asked for', () {
+      expect(words('hi\n\nnext').holdStart(1).holdEnd(1.2).current!.text, 'next');
+      expect(words('\nfirst').activeLine, 1);
+    });
+  });
 
-      s = s.undoHold();
-      expect(s.current!.words.first.time, isNull);
-      expect(s.activeLine, 1);
+  group('syllables and word timing', () {
+    SyncSession timed() => SyncSession.fromText('[00:01.00]<00:01.00>beautiful <00:01.90>day<00:02.50>');
+    List<(String, double?, double?, bool)> wordsOf(SyncSession s) => [
+      for (final w in s.current!.words) (w.text, w.time, w.end, w.joinsNext),
+    ];
 
-      s = s.undoHold();
-      expect(s.activeLine, 0);
-      expect(s.current!.words.single.time, isNull);
+    test('a cut shares the time out, and joining puts it back', () {
+      var s = timed().split(0, 4).split(1, 2);
+      expect(wordsOf(s), [
+        ('beau', 1.0, 1.4, true),
+        ('ti', 1.4, 1.6, true),
+        ('ful', 1.6, 1.9, false),
+        ('day', 1.9, 2.5, false),
+      ]);
+      expect(s.current!.text, 'beautiful day');
+
+      s = s.join(1).join(0);
+      expect(wordsOf(s).first, ('beautiful', 1.0, 1.9, false));
+    });
+
+    test('cuts between letters as people see them', () {
+      final s = plain('வணக்கம்').withMode(SyncMode.word).split(0, 2);
+
+      expect(s.current!.words.first.text, 'வண');
+      expect(s.split(1, 1).current!.words[1].text, startsWith('க்'));
+    });
+
+    test('an untimed word is cut into parts that are held one by one', () {
+      final s = plain('fantasy').withMode(SyncMode.word).split(0, 3).holdStart(1).holdEnd(1.2);
+
+      expect(s.current!.words[s.nextHeldWord!].text, 'tasy');
+    });
+
+    test('words that touch move together, and never pass each other', () {
+      expect(timed().nudgeWordStart(1, 0.05).current!.words.first.end, 1.95);
+      expect(timed().nudgeWordStart(1, 5).current!.words[1].time, 2.48);
+      expect(timed().nudgeWordStart(1, -5).current!.words[1].time, 1.02);
+      expect(timed().nudgeWordEnd(0, 0.1).current!.words[1].time, 2);
+      expect(timed().nudgeWordStart(0, -0.5).current!.time, 0.5);
+    });
+
+    test('correcting text keeps the timing of the words left alone', () {
+      final s = SyncSession.fromText('[00:01.00]<00:01.00>good <00:02.00>mornin <00:03.00>all<00:04.00>');
+
+      expect(s.rename(0, 'good morning all').current!.words.map((w) => w.time), [1, 2, 3]);
+      expect(s.rename(0, 'good day mornin all').current!.words.map((w) => w.time), [1, null, 2, 3]);
     });
   });
 

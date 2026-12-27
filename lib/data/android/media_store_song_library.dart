@@ -16,7 +16,7 @@ class MediaStoreSongLibrary implements SongLibrary {
           Song(
             id: row['id'] as int,
             title: _text(row['title']) ?? path.split('/').last,
-            artist: _text(row['artist']) ?? 'Unknown artist',
+            artist: _text(row['artist']) ?? Song.unknownArtist,
             album: _text(row['album']) ?? '',
             path: path,
             duration: Duration(milliseconds: row['durationMs'] as int? ?? 0),

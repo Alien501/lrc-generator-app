@@ -9,6 +9,7 @@ import '../../core/ui/app_button.dart';
 import '../../core/ui/app_card.dart';
 import '../../domain/entities/lyrics_filter.dart';
 import '../../domain/entities/song.dart';
+import '../batch/batch_screen.dart';
 import '../providers.dart';
 import '../settings/settings_screen.dart';
 import '../song/song_screen.dart';
@@ -60,6 +61,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   void _open(Song song) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SongScreen(song: song)));
 
+  void _openBatch() =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BatchScreen()));
+
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryProvider);
@@ -68,7 +72,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _Header(onPick: _pickSong),
+            _Header(onPick: _pickSong, onBatch: library.value is Songs ? _openBatch : null),
             Expanded(
               child: switch (library) {
                 AsyncData(value: NeedsAccess(:final denied)) => AccessPrompt(
@@ -104,9 +108,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onPick});
+  const _Header({required this.onPick, required this.onBatch});
 
   final VoidCallback onPick;
+
+  /// Null while there is no library to work through.
+  final VoidCallback? onBatch;
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +126,10 @@ class _Header extends StatelessWidget {
             const Expanded(
               child: Text('LRC Generator', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             ),
+            if (onBatch != null) ...[
+              AppButton.icon(onPressed: onBatch, icon: AppIcons.download, tooltip: 'Batch download lyrics'),
+              const SizedBox(width: 6),
+            ],
             AppButton.icon(onPressed: onPick, icon: AppIcons.folder, tooltip: 'Pick a song from files'),
             const SizedBox(width: 6),
             AppButton.icon(
