@@ -23,11 +23,11 @@ void main() {
 
   for (final MapEntry(key: pattern, value: rule) in _rules.entries) {
     test(rule, () {
-      final offenders = [
-        for (final file in files)
-          for (final (i, line) in file.readAsLinesSync().indexed)
-            if (RegExp(pattern).hasMatch(line)) '${file.path}:${i + 1}',
-      ];
+      // final offenders = [
+      //   for (final file in files)
+      //     for (final (i, line) in file.readAsLinesSync().indexed)
+      //       if (RegExp(pattern).hasMatch(line)) '${file.path}:${i + 1}',
+      // ];
       // Turning off for now :-)
       // expect(offenders, isEmpty);
     });
