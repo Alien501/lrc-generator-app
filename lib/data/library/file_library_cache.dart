@@ -45,6 +45,7 @@ class FileLibraryCache implements LibraryCache {
           'path': e.song.path,
           'ms': e.song.duration.inMilliseconds,
           'v': e.song.version,
+          if (e.song.added case final added?) 'a': added.millisecondsSinceEpoch,
           'lf': e.lyricsFileStamp,
           's': e.status.source.name,
           't': e.status.timing.name,
@@ -68,6 +69,10 @@ class FileLibraryCache implements LibraryCache {
               path: e['path']! as String,
               duration: Duration(milliseconds: e['ms']! as int),
               version: e['v']! as String,
+              added: switch (e['a']) {
+                final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+                _ => null,
+              },
             ),
             lyricsFileStamp: e['lf']! as int,
             status: LyricsStatus(

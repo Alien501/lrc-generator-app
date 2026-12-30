@@ -21,9 +21,13 @@ class MediaStoreSongLibrary implements SongLibrary {
             path: path,
             duration: Duration(milliseconds: row['durationMs'] as int? ?? 0),
             version: row['version'] as String? ?? '',
+            added: _date(row['addedSeconds']),
           ),
     ];
   }
+
+  DateTime? _date(Object? seconds) =>
+      seconds is int && seconds > 0 ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000) : null;
 
   /// MediaStore reports missing tags as null or `<unknown>`.
   String? _text(Object? value) => value is String && value.isNotEmpty && value != '<unknown>' ? value : null;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
@@ -64,8 +65,6 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Share lyrics', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: context.colors.card,
-        surfaceTintColor: Colors.transparent,
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -153,6 +152,7 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
 
   Future<void> _chooseLines(BuildContext context) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => StatefulBuilder(

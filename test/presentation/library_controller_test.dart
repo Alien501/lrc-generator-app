@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lrc_generator/domain/entities/lyrics_filter.dart';
 import 'package:lrc_generator/domain/entities/lyrics_status.dart';
 import 'package:lrc_generator/domain/entities/song.dart';
 import 'package:lrc_generator/domain/library/library_index.dart';
+import 'package:lrc_generator/domain/library/song_view.dart';
 import 'package:lrc_generator/domain/repositories/library_cache.dart';
 import 'package:lrc_generator/domain/repositories/lyrics_status_scanner.dart';
 import 'package:lrc_generator/domain/repositories/song_library.dart';
@@ -106,7 +106,8 @@ void main() {
     expect(scanner.checked, ['Song 0', 'Song 1', 'Song 2']);
     expect(songs.statusOf(library.current[0])!.timing, LyricsTiming.synced);
     expect(cache.saved, hasLength(3));
-    expect(container.read(filteredSongsProvider(LyricsFilter.lyricsFile)).map((s) => s.id), [0, 2]);
+    container.read(songViewProvider.notifier).set(const SongView(place: LyricsPlace.file));
+    expect(container.read(visibleSongsProvider).map((s) => s.id), [0, 2]);
   });
 
   test('the next launch shows the cached library and checks nothing that has not changed', () async {

@@ -1,61 +1,82 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/ui/app_badge.dart';
-import '../../../core/ui/app_card.dart';
+import '../../../core/ui/select_mark.dart';
 import '../../../domain/entities/song.dart';
 import '../../../domain/formats/time_format.dart';
 import '../../common/song_artwork.dart';
 import '../../providers.dart';
-import 'lyrics_status_badge.dart';
+import 'lyrics_mark.dart';
 
 class SongTile extends ConsumerWidget {
-  const SongTile({super.key, required this.song, required this.onTap});
+  const SongTile({super.key, required this.song, required this.onTap, this.onLongPress, this.selected});
 
   final Song song;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  /// Null outside of selecting.
+  final bool? selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final inProgress = ref.watch(draftIdentitiesProvider.select((ids) => ids.value?.contains(song.identity) ?? false));
+    final draft = ref.watch(draftIdentitiesProvider.select((ids) => ids.value?.contains(song.identity) ?? false));
+    final colors = context.colors;
 
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onLongPress: onLongPress,
+      child: AnimatedContainer(
+        duration: AppMotion.toggle,
+        color: selected == true ? colors.secondary : colors.page.withValues(alpha: 0),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Row(
-          spacing: 12,
           children: [
-            SongArtwork(song: song),
+            AnimatedSize(
+              duration: AppMotion.toggle,
+              curve: AppMotion.easeOut,
+              child: selected == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 14),
+                      child: SelectMark(selected: selected!),
+                    ),
+            ),
+            SongArtwork(song: song, size: 52),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: 4,
                 children: [
                   Text(
                     song.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
-                  Text(
-                    '${song.artist} · ${formatClock(song.duration.inMilliseconds / 1000)}',
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        if (draft)
+                          TextSpan(
+                            text: 'Draft · ',
+                            style: TextStyle(color: colors.foreground, fontWeight: FontWeight.w600),
+                          ),
+                        TextSpan(text: '${song.artist} · ${formatClock(song.duration.inMilliseconds / 1000)}'),
+                      ],
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
+                    style: TextStyle(fontSize: 13, color: colors.mutedForeground),
                   ),
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 4,
-              children: [
-                LyricsStatusBadge(song: song),
-                if (inProgress) AppBadge(label: 'In progress', color: context.colors.primary),
-              ],
-            ),
+            const SizedBox(width: 12),
+            LyricsMark(song: song),
           ],
         ),
       ),

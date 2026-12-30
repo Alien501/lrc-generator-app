@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_motion.dart';
 import '../theme/app_colors.dart';
 
-/// A scrolling row of toggle chips, styled like shadcn `<Toggle>`. One is selected at a time.
 class ToggleChips<T> extends StatelessWidget {
   const ToggleChips({
     super.key,
@@ -22,7 +22,7 @@ class ToggleChips<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 32,
+      height: 34,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: padding,
@@ -34,20 +34,19 @@ class ToggleChips<T> extends StatelessWidget {
           return GestureDetector(
             onTap: () => onSelected(value),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              duration: AppMotion.toggle,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active ? context.colors.primary : context.colors.card,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: active ? context.colors.primary : context.colors.border),
+              decoration: ShapeDecoration(
+                color: active ? context.colors.primary : context.colors.secondary,
+                shape: const StadiumBorder(),
               ),
               child: Text(
                 labelOf(value),
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: active ? context.colors.primaryForeground : context.colors.primary,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: active ? context.colors.primaryForeground : context.colors.foreground,
                 ),
               ),
             ),

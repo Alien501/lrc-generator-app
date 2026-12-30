@@ -1,64 +1,58 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/ui/segmented.dart';
 import '../../../core/ui/app_button.dart';
-import '../../../core/ui/app_card.dart';
-import '../../../core/ui/button_group.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/entities/song.dart';
 import '../../sync/line_sync_screen.dart';
 import '../../sync/sync_controller.dart';
 import '../../sync/word_sync_screen.dart';
 
-class StartSyncBar extends ConsumerWidget {
+/// Line by line or word by word, then one button to start. Lyrics that already have word timing
+/// start on word by word.
+class StartSyncBar extends ConsumerStatefulWidget {
   const StartSyncBar({super.key, required this.song});
 
   final Song song;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StartSyncBar> createState() => _StartSyncBarState();
+}
+
+class _StartSyncBarState extends ConsumerState<StartSyncBar> {
+  SyncMode? _chosen;
+
+  @override
+  Widget build(BuildContext context) {
     final hasText = ref.watch(syncProvider.select((s) => s.hasText));
     final detected = ref.watch(syncProvider.select((s) => s.loadedSynced ? s.mode : null));
+    final mode = _chosen ?? detected ?? SyncMode.line;
 
-    void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    void start() => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => mode == SyncMode.line ? LineSyncScreen(song: widget.song) : WordSyncScreen(song: widget.song),
+      ),
+    );
 
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: AppCard(
-        elevated: true,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
-          spacing: 8,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
           children: [
-            Text.rich(
-              TextSpan(
-                text: 'Start Syncing',
-                children: [
-                  if (detected != null)
-                    TextSpan(
-                      text: ' · Detected: ${detected == SyncMode.line ? 'Line-By-Line' : 'Word-By-Word'}',
-                      style: TextStyle(color: context.colors.success, fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
-                ],
-              ),
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: context.colors.mutedForeground),
+            Segmented(
+              values: SyncMode.values,
+              selected: mode,
+              labelOf: (m) => m == SyncMode.line ? 'Line by line' : 'Word by word',
+              detailOf: (m) => m == detected ? 'found' : null,
+              onSelected: (m) => setState(() => _chosen = m),
+              height: 46,
+              expand: true,
             ),
-            ButtonGroup(
-              children: [
-                AppButton(
-                  onPressed: hasText ? () => open(LineSyncScreen(song: song)) : null,
-                  label: 'Line-By-Line',
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                ),
-                AppButton(
-                  onPressed: hasText ? () => open(WordSyncScreen(song: song)) : null,
-                  label: 'Word-By-Word',
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                ),
-              ],
-            ),
+            AppButton(onPressed: hasText ? start : null, label: 'Start syncing', height: 50),
           ],
         ),
       ),

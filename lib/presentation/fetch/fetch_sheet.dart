@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_badge.dart';
 import '../../core/ui/app_button.dart';
 import '../../core/ui/app_card.dart';
-import '../../core/ui/toggle_chips.dart';
+import '../../core/ui/segmented.dart';
 import '../../domain/entities/lyrics_result.dart';
 import '../../domain/entities/song.dart';
 import '../../domain/formats/time_format.dart';
@@ -24,6 +25,7 @@ class FetchSheet extends ConsumerStatefulWidget {
 
   static Future<void> show(BuildContext context, Song song) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => FetchSheet(song: song),
@@ -92,18 +94,30 @@ class _FetchSheetState extends ConsumerState<FetchSheet> {
               ],
             ),
           ),
-          ToggleChips<LyricsProvider?>(
-            values: const [null, ...LyricsProvider.values],
-            selected: _only,
-            labelOf: (p) => p?.label ?? 'All',
-            onSelected: (p) => setState(() => _only = p),
-          ),
-          if (loading) const LinearProgressIndicator(minHeight: 2),
-          for (final problem in problems)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Text(problem, style: TextStyle(fontSize: 12, color: context.colors.destructive)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Segmented<LyricsProvider?>(
+              values: const [null, ...LyricsProvider.values],
+              selected: _only,
+              labelOf: (p) => p?.label ?? 'All',
+              onSelected: (p) => setState(() => _only = p),
+              expand: true,
             ),
+          ),
+          // Always one line tall, so the results never jump when a search starts or a source fails.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              loading ? 'Searching…' : problems.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: loading ? context.colors.mutedForeground : context.colors.destructive,
+              ),
+            ),
+          ),
           Expanded(
             child: results.isEmpty && !loading
                 ? _Empty(query: state.query)
@@ -145,7 +159,6 @@ class _ResultTile extends StatelessWidget {
       onTap: onTap,
       child: AppCard(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        borderColor: matches ? context.colors.success.withValues(alpha: 0.5) : null,
         child: Row(
           spacing: 10,
           children: [

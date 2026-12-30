@@ -5,6 +5,7 @@ import 'parsed_lyrics.dart';
 final _leadingTime = RegExp(r'^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
 final _wordTime = RegExp(r'<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>');
 final _metadata = RegExp(r'^\[(ti|ar|al|by|re|ve|lr|length|offset):.*\]$', caseSensitive: false);
+
 /// `v1: words…`, how some LRC files say who sings.
 final _singer = RegExp(r'^\s*(v\d{1,4}):\s*', caseSensitive: false);
 

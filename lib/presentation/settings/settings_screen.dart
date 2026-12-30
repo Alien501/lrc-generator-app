@@ -5,14 +5,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/ui/button_group.dart';
+import '../../core/ui/list_row.dart';
+import '../../core/ui/segmented.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/appearance.dart';
 import 'calibration/calibration_screen.dart';
 import '../../domain/entities/lyrics_credit.dart';
 import '../../domain/entities/lyrics_result.dart';
-import '../fetch/widgets/credit_line.dart';
-import 'developer.dart';
+import '../common/credit_line.dart';
+import 'developer_info.dart';
 import 'settings_controller.dart';
 import 'widgets/developer_card.dart';
 import 'widgets/permission_tile.dart';
@@ -54,7 +55,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const _TopBar(),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                 children: [
                   SettingsSection(
                     title: 'Permissions',
@@ -69,7 +70,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   SettingsSection(
                     title: 'Appearance',
                     children: [
@@ -82,7 +83,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   SettingsSection(
                     title: 'Syncing',
                     children: [
@@ -100,13 +101,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   const SettingsSection(title: 'Updates', children: [UpdateRow()]),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   const SettingsSection(title: 'On the web', children: [_Website()]),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   const SettingsSection(title: 'Lyrics sources', children: [_LyricsSources()]),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 28),
                   const SettingsSection(title: 'About the developer', children: [DeveloperCard()]),
                 ],
               ),
@@ -124,29 +125,23 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: context.colors.card,
-        border: Border(bottom: BorderSide(color: context.colors.border)),
-      ),
-      child: Row(
-        spacing: 12,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: AppIcons.arrowBack,
-            label: 'Back',
-            variant: ButtonVariant.secondary,
+          AppButton.icon(onPressed: () => Navigator.of(context).maybePop(), icon: AppIcons.arrowBack, tooltip: 'Back'),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 4, 0, 0),
+            child: Text('Settings', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -0.8)),
           ),
-          const Text('Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ],
       ),
     );
   }
 }
 
-/// A setting with a few options, shown as a joined button group.
 class _ChoiceRow<T> extends StatelessWidget {
   const _ChoiceRow({
     required this.title,
@@ -167,7 +162,7 @@ class _ChoiceRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         spacing: 12,
         children: [
@@ -176,23 +171,16 @@ class _ChoiceRow<T> extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(title, softWrap: false, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                 if (description != null)
-                  Text(description!, style: TextStyle(fontSize: 12, color: context.colors.mutedForeground)),
+                  Text(
+                    description!,
+                    style: TextStyle(fontSize: 13, height: 1.35, color: context.colors.mutedForeground),
+                  ),
               ],
             ),
           ),
-          ButtonGroup(
-            children: [
-              for (final value in values)
-                AppButton(
-                  onPressed: () => onSelected(value),
-                  label: labelOf(value),
-                  height: 32,
-                  variant: value == selected ? ButtonVariant.primary : ButtonVariant.secondary,
-                ),
-            ],
-          ),
+          Segmented(values: values, selected: selected, labelOf: labelOf, onSelected: onSelected),
         ],
       ),
     );
@@ -212,55 +200,54 @@ class _TapTimingRow extends StatelessWidget {
         ? 'Stamps are used exactly as tapped.'
         : 'Stamps are moved ${offsetMs.abs()} ms ${offsetMs > 0 ? 'earlier' : 'later'}.';
 
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          const Text('Tap timing', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-          Text(summary, style: TextStyle(fontSize: 12, color: context.colors.mutedForeground)),
-          Row(
-            spacing: 8,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          child: Row(
             children: [
-              ButtonGroup(
-                children: [
-                  AppButton(
-                    onPressed: () => onChanged(offsetMs - 10),
-                    label: '−10',
-                    height: 32,
-                    variant: ButtonVariant.secondary,
-                  ),
-                  Container(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.center,
-                    color: context.colors.card,
-                    child: Text(
-                      '$offsetMs ms',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: AppFonts.mono),
-                    ),
-                  ),
-                  AppButton(
-                    onPressed: () => onChanged(offsetMs + 10),
-                    label: '+10',
-                    height: 32,
-                    variant: ButtonVariant.secondary,
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    const Text('Tap timing', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                    Text(summary, style: TextStyle(fontSize: 13, height: 1.35, color: context.colors.mutedForeground)),
+                  ],
+                ),
               ),
-              const Spacer(),
               AppButton(
-                onPressed: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CalibrationScreen())),
-                icon: AppIcons.timer,
-                label: 'Calibrate',
-                height: 32,
+                onPressed: () => onChanged(offsetMs - 10),
+                label: '−10',
+                variant: ButtonVariant.ghost,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              SizedBox(
+                width: 64,
+                child: Text(
+                  '$offsetMs ms',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: AppFonts.mono),
+                ),
+              ),
+              AppButton(
+                onPressed: () => onChanged(offsetMs + 10),
+                label: '+10',
+                variant: ButtonVariant.ghost,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
             ],
           ),
-        ],
-      ),
+        ),
+        Divider(indent: 16, color: context.colors.page.withValues(alpha: 0.8)),
+        ListRow(
+          leading: AppIcons.timer,
+          title: 'Calibrate',
+          subtitle: 'Tap along to a beat to measure how late you tap.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CalibrationScreen())),
+        ),
+      ],
     );
   }
 }
@@ -272,7 +259,7 @@ class _LyricsSources extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
@@ -291,37 +278,14 @@ class _LyricsSources extends StatelessWidget {
   }
 }
 
-/// The same tools in a browser, for syncing on a computer.
 class _Website extends StatelessWidget {
   const _Website();
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => launchUrl(Uri.parse(Developer.website), mode: LaunchMode.externalApplication),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          spacing: 12,
-          children: [
-            AppIcon(AppIcons.globe, color: context.colors.primary, size: 22),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  const Text('LRC Generator for the web', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  Text(
-                    'lrc-gen.alien501.in · sync on a computer, same features',
-                    style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
-                  ),
-                ],
-              ),
-            ),
-            AppIcon(AppIcons.chevronRight, color: context.colors.mutedForeground, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ListRow(
+    leading: AppIcons.globe,
+    title: 'LRC Generator for the web',
+    subtitle: 'lrc-gen.alien501.in · sync on a computer',
+    onTap: () => launchUrl(Uri.parse(Developer.website), mode: LaunchMode.externalApplication),
+  );
 }

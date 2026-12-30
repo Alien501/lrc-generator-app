@@ -3,21 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/ui/app_card.dart';
 import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
 import '../common/song_artwork.dart';
-import '../fetch/widgets/credit_line.dart';
+import '../common/credit_line.dart';
 import '../player/player_controller.dart';
 import '../player/widgets/music_player.dart';
 import '../providers.dart';
 import '../sync/sync_controller.dart';
-import '../sync/widgets/sync_top_bar.dart';
+import '../common/back_bar.dart';
 import 'widgets/lyrics_editor.dart';
 import 'widgets/start_sync_bar.dart';
 
-/// The mobile version of the web app's main page: the song is already chosen, its stored
-/// lyrics (or an unfinished sync) are loaded, and the user checks them before syncing.
+/// One song before syncing: its stored lyrics (or an unfinished sync) are loaded to check, edit or fetch.
 class SongScreen extends ConsumerStatefulWidget {
   const SongScreen({super.key, required this.song});
 
@@ -67,44 +65,72 @@ class _SongScreenState extends ConsumerState<SongScreen> {
   @override
   Widget build(BuildContext context) {
     final stored = _stored;
+    final song = widget.song;
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            SyncTopBar(song: widget.song),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                child: Column(
-                  spacing: 10,
-                  children: [
-                    AppCard(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
-                      child: Row(
-                        spacing: 10,
-                        children: [
-                          SongArtwork(song: widget.song, size: 56),
-                          const Expanded(child: MusicPlayer()),
-                        ],
-                      ),
-                    ),
-                    if (stored == null)
-                      const Expanded(child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
-                    else ...[
-                      _resumed ? _ResumedDraft(onStartOver: _startOver) : _FoundLyrics(stored: stored),
-                      if (ref.watch(syncProvider.select((s) => s.credit)) case final credit?)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: CreditLine(credit: credit),
+            const BackBar(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              child: Row(
+                spacing: 16,
+                children: [
+                  SongArtwork(song: song, size: 72),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          song.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                            letterSpacing: -0.4,
+                          ),
                         ),
-                      Expanded(child: LyricsEditor(song: widget.song)),
-                    ],
-                  ],
-                ),
+                        if (song.artist.isNotEmpty)
+                          Text(
+                            song.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 14, color: context.colors.mutedForeground),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (stored != null) StartSyncBar(song: widget.song),
+            const Padding(padding: EdgeInsets.fromLTRB(20, 0, 16, 12), child: MusicPlayer()),
+            if (stored == null)
+              const Expanded(child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 16, 6),
+                child: _resumed ? _ResumedDraft(onStartOver: _startOver) : _FoundLyrics(stored: stored),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: LyricsEditor(song: song),
+                ),
+              ),
+              if (ref.watch(syncProvider.select((s) => s.credit)) case final credit?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CreditLine(credit: credit),
+                  ),
+                ),
+              StartSyncBar(song: song),
+            ],
           ],
         ),
       ),
@@ -124,10 +150,10 @@ class _ResumedDraft extends StatelessWidget {
         Expanded(
           child: Text(
             'Picked up where you left off.',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.colors.success),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: context.colors.success),
           ),
         ),
-        AppButton(onPressed: onStartOver, label: 'Start over', variant: ButtonVariant.ghost, height: 28),
+        AppButton(onPressed: onStartOver, label: 'Start over', variant: ButtonVariant.ghost, height: 32),
       ],
     );
   }
@@ -147,14 +173,17 @@ class _FoundLyrics extends StatelessWidget {
       LyricsSource.none => '',
     };
     final message = switch (stored.timing) {
-      LyricsTiming.synced => 'Synced lyrics found in $where. Re-sync or fine-tune them.',
-      LyricsTiming.plain => 'Plain lyrics found in $where. Ready to sync.',
-      LyricsTiming.none => 'No lyrics found. Fetch them, or paste or type them below.',
+      LyricsTiming.synced => 'Synced lyrics from $where. Re-sync or fine-tune them.',
+      LyricsTiming.plain => 'Plain lyrics from $where. Ready to sync.',
+      LyricsTiming.none => 'No lyrics yet. Fetch them, or paste or type them below.',
     };
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Text(message, style: TextStyle(fontSize: 13, color: context.colors.mutedForeground)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(message, style: TextStyle(fontSize: 13, height: 1.35, color: context.colors.mutedForeground)),
+      ),
     );
   }
 }

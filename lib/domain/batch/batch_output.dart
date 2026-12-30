@@ -41,12 +41,7 @@ enum BatchDestination {
   if (format == BatchFormat.ttml) {
     return (
       extension: 'ttml',
-      content: buildTtml(
-        lines,
-        mode,
-        singers: parsed.singers,
-        duration: song.duration > 0 ? song.duration : null,
-      ),
+      content: buildTtml(lines, mode, singers: parsed.singers, duration: song.duration > 0 ? song.duration : null),
     );
   }
   final credit = fetched.credit;

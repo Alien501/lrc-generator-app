@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/text/bidi.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/entities/singer.dart';
@@ -34,8 +36,8 @@ class PreviewLine extends StatelessWidget {
     final playing = state == LineState.playing;
     final opacity = switch (state) {
       LineState.playing => 1.0,
-      LineState.upcoming => 0.5,
-      LineState.past => 0.3,
+      LineState.upcoming => 0.4,
+      LineState.past => 0.25,
     };
     final main = [
       for (var i = 0; i < line.words.length; i++)
@@ -50,11 +52,11 @@ class PreviewLine extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 300),
+        duration: AppMotion.standard,
         opacity: opacity,
         child: AnimatedScale(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
+          duration: AppMotion.standard,
+          curve: AppMotion.easeOut,
           scale: playing ? 1 : 0.94,
           alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
           child: Column(
@@ -64,7 +66,7 @@ class PreviewLine extends StatelessWidget {
               if (showSinger && singer != null)
                 Text(
                   singer!.name,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.colors.faded),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.mutedForeground),
                 ),
               if (main.isNotEmpty)
                 _Words(line: line, indexes: main, playing: playing, background: false, alignEnd: alignEnd),
@@ -97,16 +99,22 @@ class _Words extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final style = TextStyle(
-      fontSize: background ? 18 : 26,
+      fontSize: background ? 20 : 28,
       height: 1.25,
-      fontWeight: FontWeight.w800,
+      letterSpacing: -0.4,
+      fontWeight: FontWeight.w700,
       fontStyle: background ? FontStyle.italic : FontStyle.normal,
       color: context.colors.foreground,
     );
     final timed = line.words.any((w) => w.time != null);
     if (!playing || !timed) {
       final words = [for (final i in indexes) line.words[i]];
-      return Text(LyricLine.textOf(words), textAlign: alignEnd ? TextAlign.end : TextAlign.start, style: style);
+      return Text(
+        LyricLine.textOf(words),
+        textDirection: directionOf(line.text),
+        textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+        style: style,
+      );
     }
 
     final position = ref.watch(playerProvider.select((p) => p.position));
@@ -116,6 +124,7 @@ class _Words extends ConsumerWidget {
         .where((g) => g.isNotEmpty);
 
     return Wrap(
+      textDirection: directionOf(line.text),
       alignment: alignEnd ? WrapAlignment.end : WrapAlignment.start,
       spacing: 8,
       children: [

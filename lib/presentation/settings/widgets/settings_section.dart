@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_card.dart';
 
-/// A small uppercase label over a card, like the section headings in the web About card.
 class SettingsSection extends StatelessWidget {
   const SettingsSection({super.key, required this.title, required this.children});
 
@@ -13,27 +12,29 @@ class SettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4),
           child: Text(
-            title.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.1,
-              color: context.colors.mutedForeground,
-            ),
+            title,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.colors.mutedForeground),
           ),
         ),
         AppCard(
           padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[if (i > 0) const Divider(), children[i]],
-            ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) Divider(indent: 16, color: context.colors.page.withValues(alpha: 0.8)),
+                  children[i],
+                ],
+              ],
+            ),
           ),
         ),
       ],

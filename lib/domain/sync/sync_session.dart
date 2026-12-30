@@ -228,7 +228,7 @@ class SyncSession {
 
   /// Moves every stamp by [delta] seconds, for lyrics that are all a little early or late.
   SyncSession shiftAll(double delta) {
-    double? move(double? t) => t == null ? null : (t + delta).clamp(0, double.infinity).toDouble();
+    double? move(double? t) => t == null ? null : ((t + delta) * 1000).roundToDouble().clamp(0, double.infinity) / 1000;
     return _copy(
       lines: [
         for (final line in lines)

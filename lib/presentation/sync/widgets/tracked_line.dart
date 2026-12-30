@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/text/bidi.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../player/player_controller.dart';
 
@@ -33,17 +35,16 @@ class TrackedLine extends ConsumerWidget {
         if (time != null) ref.read(playerProvider.notifier).seek(time);
         onSelect(i);
       },
-      child: Container(
+      child: AnimatedContainer(
+        duration: AppMotion.quick,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
-          color: i == selected ? context.colors.secondary : null,
-          borderRadius: BorderRadius.circular(3),
+          color: i == selected ? context.colors.raised : null,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          boxShadow: i == selected
+              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 6, offset: const Offset(0, 1))]
+              : null,
         ),
-        foregroundDecoration: i == selected
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: context.colors.activeBorder, width: 1.5),
-              )
-            : null,
         child: _FilledWord(
           text: line.words[i].text,
           fill: _fill(line.words[i], spans[i]),
@@ -53,8 +54,9 @@ class TrackedLine extends ConsumerWidget {
     );
 
     return Wrap(
+      textDirection: directionOf(line.text),
       alignment: WrapAlignment.center,
-      spacing: 7,
+      spacing: 0,
       runSpacing: 4,
       children: [
         for (final group in LyricLine.groupsOf(line.words))
@@ -99,8 +101,8 @@ class _FilledWord extends StatelessWidget {
           child: Text(
             text,
             style: TextStyle(
-              fontSize: background ? 17 : 22,
-              fontWeight: FontWeight.w800,
+              fontSize: background ? 20 : 28,
+              fontWeight: FontWeight.w700,
               fontStyle: background ? FontStyle.italic : FontStyle.normal,
               height: 1.5,
             ),
@@ -113,7 +115,10 @@ class _FilledWord extends StatelessWidget {
               child: Container(
                 width: 3,
                 height: 26,
-                decoration: BoxDecoration(color: context.colors.primary, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: context.colors.primary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
               ),
             ),
           ),

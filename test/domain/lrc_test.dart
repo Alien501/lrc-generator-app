@@ -71,9 +71,8 @@ void main() {
     });
 
     test('background rows become background vocals', () {
-      final line = parseLyrics(
-        '[00:01.00]v2: <00:01.00>Stay<00:02.00>\n[bg: <00:01.50>ooh <00:01.80>ooh<00:02.10>]',
-      ).lines[1];
+      final line = parseLyrics('[00:01.00]v2: <00:01.00>Stay<00:02.00>\n[bg: <00:01.50>ooh <00:01.80>ooh<00:02.10>]')
+          .lines[1];
 
       expect((line.text, line.singer, line.time, line.isBackground), ('ooh ooh', 'v2', 1.5, true));
     });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
@@ -9,8 +10,8 @@ import '../../domain/entities/song.dart';
 import '../providers.dart';
 import '../sync/sync_controller.dart';
 import 'fetch_controller.dart';
-import 'widgets/credit_line.dart';
-import 'widgets/lyrics_view.dart';
+import '../common/credit_line.dart';
+import '../common/lyrics_view.dart';
 
 /// One result's lyrics, before deciding: start from them, or download them as they are.
 class FetchedPreviewSheet extends ConsumerWidget {
@@ -21,6 +22,7 @@ class FetchedPreviewSheet extends ConsumerWidget {
 
   static Future<void> show(BuildContext context, Song song, LyricsResult result) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => FetchedPreviewSheet(song: song, result: result),

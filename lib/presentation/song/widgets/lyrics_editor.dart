@@ -3,13 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/app_button.dart';
-import '../../../core/ui/app_card.dart';
-import '../../../core/ui/button_group.dart';
+import '../../../core/ui/app_icon.dart';
 import '../../../domain/entities/song.dart';
 import '../../fetch/fetch_sheet.dart';
 import '../../sync/sync_controller.dart';
 
-/// Port of the web `LyricInput`: paste, copy, clear, fetch online, and the text itself.
 class LyricsEditor extends ConsumerStatefulWidget {
   const LyricsEditor({super.key, required this.song});
 
@@ -60,49 +58,56 @@ class _LyricsEditorState extends ConsumerState<LyricsEditor> {
       if (!_focus.hasFocus && _text.text != text) _text.text = text;
     });
 
-    return AppCard(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        spacing: 10,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ButtonGroup(
-                children: [
-                  AppButton(onPressed: _paste, label: 'Paste', variant: ButtonVariant.secondary, height: 32),
-                  AppButton(
-                    onPressed: empty ? null : () => Clipboard.setData(ClipboardData(text: _text.text)),
-                    label: 'Copy',
-                    variant: ButtonVariant.secondary,
-                    height: 32,
-                  ),
-                  AppButton(
-                    onPressed: empty ? null : _clear,
-                    label: 'Clear',
-                    variant: ButtonVariant.destructive,
-                    height: 32,
-                  ),
-                ],
-              ),
-              AppButton(onPressed: () => FetchSheet.show(context, widget.song), label: 'Fetch lyrics', height: 32),
-            ],
-          ),
-          Expanded(
-            child: TextField(
-              controller: _text,
-              focusNode: _focus,
-              onChanged: _input,
-              expands: true,
-              maxLines: null,
-              textAlignVertical: TextAlignVertical.top,
-              keyboardType: TextInputType.multiline,
-              style: const TextStyle(fontSize: 14, height: 1.5),
-              decoration: const InputDecoration(hintText: 'Enter your lyrics here'),
+    return Column(
+      spacing: 6,
+      children: [
+        Row(
+          children: [
+            AppButton(onPressed: _paste, label: 'Paste', variant: ButtonVariant.ghost, height: 34, padding: _tight),
+            AppButton(
+              onPressed: empty ? null : () => Clipboard.setData(ClipboardData(text: _text.text)),
+              label: 'Copy',
+              variant: ButtonVariant.ghost,
+              height: 34,
+              padding: _tight,
+            ),
+            AppButton(
+              onPressed: empty ? null : _clear,
+              label: 'Clear',
+              variant: ButtonVariant.ghost,
+              height: 34,
+              padding: _tight,
+            ),
+            const Spacer(),
+            AppButton(
+              onPressed: () => FetchSheet.show(context, widget.song),
+              icon: AppIcons.search,
+              label: 'Fetch lyrics',
+              variant: ButtonVariant.secondary,
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+          ],
+        ),
+        Expanded(
+          child: TextField(
+            controller: _text,
+            focusNode: _focus,
+            onChanged: _input,
+            expands: true,
+            maxLines: null,
+            textAlignVertical: TextAlignVertical.top,
+            keyboardType: TextInputType.multiline,
+            style: const TextStyle(fontSize: 15, height: 1.6),
+            decoration: const InputDecoration(
+              hintText: 'Paste or type the lyrics, one line each',
+              contentPadding: EdgeInsets.all(16),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+
+  static const _tight = EdgeInsets.symmetric(horizontal: 8);
 }

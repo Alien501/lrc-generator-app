@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
@@ -16,6 +17,7 @@ class SingerSheet extends ConsumerWidget {
 
   static Future<void> show(BuildContext context, int lineIndex) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
     isScrollControlled: true,
     builder: (_) => SingerSheet(lineIndex: lineIndex),
   );
@@ -76,8 +78,8 @@ class SingerSheet extends ConsumerWidget {
         title: const Text('Rename singer'),
         content: TextField(controller: controller, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Save')),
+          AppButton(onPressed: () => Navigator.pop(context), label: 'Cancel', variant: ButtonVariant.ghost),
+          AppButton(onPressed: () => Navigator.pop(context, controller.text.trim()), label: 'Save'),
         ],
       ),
     );

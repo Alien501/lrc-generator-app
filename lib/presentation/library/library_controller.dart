@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/entities/lyrics_filter.dart';
 import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
 import '../../domain/library/library_index.dart';
+import '../../domain/library/song_view.dart';
 import '../providers.dart';
 
 sealed class LibraryState {
@@ -131,13 +131,29 @@ class LibraryController extends AsyncNotifier<LibraryState> {
       ref.read(libraryCacheProvider).save([for (final song in songs) ?_index[song.path]]);
 }
 
-/// Songs whose lyrics status matches [filter]. Songs still being checked only show under "All".
-final filteredSongsProvider = Provider.family<List<Song>, LyricsFilter>((ref, filter) {
+final songViewProvider = NotifierProvider<SongViewController, SongView>(SongViewController.new);
+
+class SongViewController extends Notifier<SongView> {
+  @override
+  SongView build() => const SongView();
+
+  void set(SongView view) => state = view;
+}
+
+final songSearchProvider = NotifierProvider<SongSearchController, String>(SongSearchController.new);
+
+class SongSearchController extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String query) => state = query;
+}
+
+/// The library as the user has sorted, filtered and searched it.
+final visibleSongsProvider = Provider<List<Song>>((ref) {
   final library = ref.watch(libraryProvider).value;
   if (library is! Songs) return const [];
-  if (filter == LyricsFilter.all) return library.all;
-  return [
-    for (final song in library.all)
-      if (library.statusOf(song) case final status? when filter.matches(status)) song,
-  ];
+  return ref
+      .watch(songViewProvider)
+      .apply(library.all, library.statusOf, query: ref.watch(songSearchProvider), now: DateTime.now());
 });

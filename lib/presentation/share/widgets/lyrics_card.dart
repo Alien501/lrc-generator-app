@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/text/bidi.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/entities/lyrics_credit.dart';
 import '../../../domain/entities/share_card_style.dart';
@@ -172,6 +173,7 @@ class _Lines extends StatelessWidget {
         for (final line in lines)
           Text(
             line.text,
+            textDirection: directionOf(line.text),
             style: TextStyle(
               color: Colors.white.withValues(alpha: line.isBackground ? 0.75 : 1),
               fontSize: line.isBackground ? 19 : 26,

@@ -1,16 +1,20 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/ui/button_group.dart';
+import '../../core/theme/app_theme.dart';
 import '../../domain/entities/lyric_line.dart';
 import '../../domain/entities/singer.dart';
 import '../../domain/entities/song.dart';
-import '../fetch/widgets/credit_line.dart';
+import '../common/credit_line.dart';
 import '../player/player_controller.dart';
 import '../player/widgets/music_player.dart';
+import '../providers.dart';
 import '../share/share_card_screen.dart';
 import '../sync/sync_controller.dart';
 import 'widgets/preview_line.dart';
@@ -43,7 +47,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
       context,
       alignment: 0.35,
       duration: const Duration(milliseconds: 450),
-      curve: Curves.easeOutCubic,
+      curve: AppMotion.easeInOut,
     );
   }
 
@@ -58,35 +62,54 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _follow(index));
     });
 
-    return Scaffold(
-      backgroundColor: context.colors.card,
-      appBar: AppBar(
-        backgroundColor: context.colors.card,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          IconButton(
-            tooltip: 'Share lyrics',
-            onPressed: () => ShareCardScreen.show(context, widget.song, _shareStart(lines, playing)),
-            icon: AppIcon(AppIcons.share, color: context.colors.primary),
-          ),
-        ],
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Preview', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text(widget.song.title, style: TextStyle(fontSize: 12, color: context.colors.mutedForeground)),
-          ],
-        ),
-      ),
+    final artwork = ref.watch(artworkProvider(widget.song)).value;
+    final page = Scaffold(
+      backgroundColor: artwork == null ? context.colors.page : Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [
+            SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    AppButton.icon(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: AppIcons.arrowBack,
+                      tooltip: 'Back',
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            widget.song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                          Text('Preview', style: TextStyle(fontSize: 12, color: context.colors.mutedForeground)),
+                        ],
+                      ),
+                    ),
+                    AppButton.icon(
+                      tooltip: 'Share lyrics',
+                      onPressed: () => ShareCardScreen.show(context, widget.song, _shareStart(lines, playing)),
+                      icon: AppIcons.share,
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 240),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 240),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 14,
+                  spacing: 18,
                   children: [
                     for (var i = 0; i < lines.length; i++)
                       if (!lines[i].isBlank)
@@ -106,6 +129,26 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
               ),
             ),
             const _Controls(),
+          ],
+        ),
+      ),
+    );
+    if (artwork == null) return page;
+
+    // Over the cover, blurred and darkened, the way music players show lyrics; light text reads best there.
+    return Theme(
+      data: buildAppTheme(Brightness.dark),
+      child: Builder(
+        builder: (context) => Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: context.colors.page),
+            ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60, tileMode: TileMode.decal),
+              child: Image.memory(artwork, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
+            ),
+            ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+            page,
           ],
         ),
       ),
@@ -139,55 +182,72 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
       for (final s in singers)
         if (!s.isGroup) s.id,
     ];
-    return solos.indexOf(line.singer ?? '').isOdd;
+    final voice = solos.indexOf(line.singer ?? '');
+    return voice > 0 && voice.isOdd;
   }
 }
 
-class _Controls extends ConsumerWidget {
+class _Controls extends ConsumerStatefulWidget {
   const _Controls();
 
-  static const _step = 0.05;
+  @override
+  ConsumerState<_Controls> createState() => _ControlsState();
+}
+
+/// Moving every stamp changes nothing else on screen, so the total so far is shown between the buttons.
+class _ControlsState extends ConsumerState<_Controls> {
+  static const _stepMs = 50;
+  int _shiftMs = 0;
+
+  void _shift(int ms) {
+    ref.read(syncProvider.notifier).shiftAll(ms / 1000);
+    setState(() => _shiftMs += ms);
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sync = ref.read(syncProvider.notifier);
+  Widget build(BuildContext context) {
+    final colors = context.colors;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
-      decoration: BoxDecoration(
-        color: context.colors.card,
-        border: Border(top: BorderSide(color: context.colors.border)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
       child: Column(
-        spacing: 8,
+        spacing: 6,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Everything early or late? Shift all timings.',
-                  style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
-                ),
+                child: Text('Shift all', style: TextStyle(fontSize: 13, color: colors.mutedForeground)),
               ),
-              ButtonGroup(
-                children: [
-                  AppButton(
-                    onPressed: () => sync.shiftAll(-_step),
-                    icon: AppIcons.chevronLeft,
-                    label: '50 ms',
-                    height: 32,
-                    variant: ButtonVariant.secondary,
-                    tooltip: 'Earlier',
-                  ),
-                  AppButton(
-                    onPressed: () => sync.shiftAll(_step),
-                    icon: AppIcons.chevronRight,
-                    label: '50 ms',
-                    height: 32,
-                    variant: ButtonVariant.secondary,
-                    tooltip: 'Later',
-                  ),
-                ],
+              DecoratedBox(
+                decoration: ShapeDecoration(color: colors.secondary, shape: const StadiumBorder()),
+                child: Row(
+                  children: [
+                    AppButton(
+                      onPressed: () => _shift(-_stepMs),
+                      label: '−50',
+                      height: 36,
+                      variant: ButtonVariant.ghost,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      tooltip: '50 ms earlier',
+                    ),
+                    SizedBox(
+                      width: 72,
+                      child: Text(
+                        '${_shiftMs > 0 ? '+' : ''}$_shiftMs ms',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: AppFonts.mono),
+                      ),
+                    ),
+                    AppButton(
+                      onPressed: () => _shift(_stepMs),
+                      label: '+50',
+                      height: 36,
+                      variant: ButtonVariant.ghost,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      tooltip: '50 ms later',
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

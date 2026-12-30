@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/text/bidi.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/ui/app_card.dart';
 import '../../domain/entities/lyric_line.dart';
 import '../../domain/entities/song.dart';
-import '../fetch/widgets/credit_line.dart';
+import '../common/credit_line.dart';
 import '../settings/settings_controller.dart';
 import 'sync_controller.dart';
 import 'widgets/sync_bottom_bar.dart';
@@ -84,7 +85,7 @@ class _ActiveLineState extends ConsumerState<_ActiveLine> {
     Scrollable.ensureVisible(
       editor,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.toggle,
     );
   });
 
@@ -114,8 +115,8 @@ class _ActiveLineState extends ConsumerState<_ActiveLine> {
       setState(() => _editing = (line: active, word: word));
       _bringEditorIntoView();
     }
-    VoidCallback? goTo(int? index) =>
-        index == null ? null : () => ref.read(syncProvider.notifier).goToLine(index);
+
+    VoidCallback? goTo(int? index) => index == null ? null : () => ref.read(syncProvider.notifier).goToLine(index);
 
     return Center(
       child: SingleChildScrollView(
@@ -125,27 +126,30 @@ class _ActiveLineState extends ConsumerState<_ActiveLine> {
           spacing: 6,
           children: [
             _Neighbour(before.isEmpty ? '' : lines[before.last].text, onTap: goTo(before.lastOrNull)),
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AppButton.icon(
                     onPressed: goTo(before.lastOrNull),
                     icon: AppIcons.chevronUp,
-                    variant: ButtonVariant.ghost,
                     tooltip: 'Previous line',
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    child: TrackedLine(line: line, tracker: tracker, selected: selected, onSelect: select),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.quick,
+                      child: TrackedLine(
+                        key: ValueKey(active),
+                        line: line,
+                        tracker: tracker,
+                        selected: selected,
+                        onSelect: select,
+                      ),
+                    ),
                   ),
-                  AppButton.icon(
-                    onPressed: goTo(after.firstOrNull),
-                    icon: AppIcons.chevronDown,
-                    variant: ButtonVariant.ghost,
-                    tooltip: 'Next line',
-                  ),
+                  AppButton.icon(onPressed: goTo(after.firstOrNull), icon: AppIcons.chevronDown, tooltip: 'Next line'),
                   if (selected != null)
                     WordEditor(
                       key: _editorKey,
@@ -182,6 +186,7 @@ class _Neighbour extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         text,
+        textDirection: directionOf(text),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(

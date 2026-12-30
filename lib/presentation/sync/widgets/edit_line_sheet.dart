@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
 import '../../../core/ui/app_icon.dart';
@@ -11,8 +12,12 @@ import '../sync_controller.dart';
 class EditLineSheet extends ConsumerWidget {
   const EditLineSheet({super.key});
 
-  static Future<void> show(BuildContext context) =>
-      showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const EditLineSheet());
+  static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
+    isScrollControlled: true,
+    builder: (_) => const EditLineSheet(),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,11 +62,7 @@ class EditLineSheet extends ConsumerWidget {
             ),
             action(AppIcons.restartLine, 'Sync this line again', sync.resetCurrentLine, enabled: timed),
             const Divider(),
-            action(
-              AppIcons.musicNote,
-              'Add instrumental below',
-              () => sync.editLine(LineEdit.insertBelow, text: '♪'),
-            ),
+            action(AppIcons.musicNote, 'Add instrumental below', () => sync.editLine(LineEdit.insertBelow, text: '♪')),
             action(AppIcons.lineAdd, 'Add pause below', () => sync.editLine(LineEdit.insertBelow)),
             action(AppIcons.duplicate, 'Duplicate line', () => sync.editLine(LineEdit.duplicate)),
             const Divider(),
@@ -104,8 +105,12 @@ class _Action extends StatelessWidget {
 class _LineTextSheet extends ConsumerWidget {
   const _LineTextSheet();
 
-  static Future<void> show(BuildContext context) =>
-      showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _LineTextSheet());
+  static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
+    isScrollControlled: true,
+    builder: (_) => const _LineTextSheet(),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

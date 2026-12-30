@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// The web app's shadcn "neutral" palette (light and `.dark`) plus the zinc shades it uses directly.
-/// Read it with `context.colors`.
+/// A quiet neutral palette: one page colour, [secondary] as the fill for anything grouped,
+/// [card] for what floats above the page (sheets, menus). Read it with `context.colors`.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -15,44 +15,44 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.border,
     required this.activeBorder,
     required this.faded,
-    required this.subtle,
     required this.destructive,
     required this.success,
     required this.warning,
+    required this.raised,
   });
 
   static const light = AppPalette(
-    page: Color(0xFFF4F4F5),
+    page: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
     foreground: Color(0xFF0A0A0A),
-    primary: Color(0xFF171717),
+    primary: Color(0xFF111111),
     primaryForeground: Color(0xFFFAFAFA),
-    secondary: Color(0xFFF5F5F5),
-    mutedForeground: Color(0xFF737373),
-    border: Color(0xFFE4E4E7),
-    activeBorder: Color(0xFF9F9FA9),
-    faded: Color(0xFF71717B),
-    subtle: Color(0xFFFAFAFA),
-    destructive: Color(0xFFE7000B),
-    success: Color(0xFF008236),
+    secondary: Color(0xFFECECF0),
+    mutedForeground: Color(0xFF66666E),
+    border: Color(0xFFE4E4E8),
+    activeBorder: Color(0xFFA1A1AA),
+    faded: Color(0xFFB4B4BB),
+    destructive: Color(0xFFDC2626),
+    success: Color(0xFF15803D),
     warning: Color(0xFFB45309),
+    raised: Color(0xFFFFFFFF),
   );
 
   static const dark = AppPalette(
-    page: Color(0xFF0A0A0A),
-    card: Color(0xFF171717),
-    foreground: Color(0xFFFAFAFA),
-    primary: Color(0xFFE5E5E5),
-    primaryForeground: Color(0xFF171717),
-    secondary: Color(0xFF262626),
-    mutedForeground: Color(0xFFA1A1A1),
-    border: Color(0xFF2E2E2E),
-    activeBorder: Color(0xFF71717B),
-    faded: Color(0xFF9F9FA9),
-    subtle: Color(0xFF1F1F1F),
-    destructive: Color(0xFFFF6467),
+    page: Color(0xFF0B0B0C),
+    card: Color(0xFF161618),
+    foreground: Color(0xFFF5F5F5),
+    primary: Color(0xFFF2F2F2),
+    primaryForeground: Color(0xFF111111),
+    secondary: Color(0xFF262629),
+    mutedForeground: Color(0xFFA1A1AA),
+    border: Color(0xFF323237),
+    activeBorder: Color(0xFF71717A),
+    faded: Color(0xFF5C5C63),
+    destructive: Color(0xFFF87171),
     success: Color(0xFF4ADE80),
     warning: Color(0xFFFBBF24),
+    raised: Color(0xFF36363B),
   );
 
   final Color page;
@@ -65,10 +65,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color border;
   final Color activeBorder;
   final Color faded;
-  final Color subtle;
   final Color destructive;
   final Color success;
   final Color warning;
+
+  /// For something that sits on a [secondary] fill and must stand out from it: a button, a field.
+  final Color raised;
 
   @override
   AppPalette copyWith() => this;
@@ -88,6 +90,14 @@ abstract final class AppFonts {
 }
 
 abstract final class AppRadius {
-  static const sm = 6.0;
-  static const md = 8.0;
+  static const xs = 6.0;
+  static const sm = 10.0;
+  static const md = 14.0;
+  static const lg = 20.0;
+  static const pill = 999.0;
+}
+
+/// Colours that belong to someone else's brand and look the same in both themes.
+abstract final class BrandColors {
+  static const coffee = Color(0xFFFFDD00);
 }

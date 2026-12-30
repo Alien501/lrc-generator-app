@@ -20,7 +20,7 @@ class WordTools extends StatelessWidget {
       icon: icon,
       label: label,
       variant: ButtonVariant.ghost,
-      height: 32,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
     );
 
