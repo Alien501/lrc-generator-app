@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
 import '../../../domain/entities/lyrics_credit.dart';
@@ -8,8 +9,8 @@ import '../../../domain/entities/lyrics_result.dart';
 import '../../../domain/entities/song.dart';
 import '../../../domain/formats/parsed_lyrics.dart';
 import '../../fetch/fetch_controller.dart';
-import '../../fetch/widgets/credit_line.dart';
-import '../../fetch/widgets/lyrics_view.dart';
+import '../../common/credit_line.dart';
+import '../../common/lyrics_view.dart';
 import '../../providers.dart';
 
 /// Lyrics in full, from the batch list: one of the results to choose from, or what was saved.
@@ -49,8 +50,13 @@ class BatchPreviewSheet extends ConsumerWidget {
     ),
   );
 
-  static Future<void> _show(BuildContext context, BatchPreviewSheet sheet) =>
-      showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => sheet);
+  static Future<void> _show(BuildContext context, BatchPreviewSheet sheet) => showModalBottomSheet<void>(
+    context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => sheet,
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

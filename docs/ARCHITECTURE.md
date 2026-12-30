@@ -1,25 +1,37 @@
 # Architecture
 
+Visual and interaction rules live in [DESIGN.md](../DESIGN.md); the checkable ones run as `test/design_test.dart`.
+
 ## Code layout
 
 ```
 lib/
   domain/        Pure Dart. No Flutter, no plugins.
-    entities/      Song, LyricLine/Word, StoredLyrics, LrcMeta
+    entities/      Song, LyricLine/Word, StoredLyrics, LrcMeta, settings and other values
     formats/       parse and build LRC and TTML, build SRT, timestamp formatting
     sync/          SyncSession: every sync action as an immutable state change; editing single words
+    library/       the library index and SongView (sort, filters, search)
     batch/         which search results are sure matches, and what gets saved
-    repositories/  interfaces the app needs: SongLibrary, StoragePermission, LyricsStore, LyricsSearch,
-                   DraftStore, SettingsStore, ArtworkSource, IncomingAudio, AudioFilePicker, AudioPlayer, ImageShare
-  data/          Implementations: Android (MediaStore, tags, intents, art), lyrics providers (remote/),
-                 drafts as JSON files, settings in prefs
-  core/          Theme and the shadcn components ported from the web app (button, card, badge, button group)
-  presentation/  Screens, widgets, and Riverpod controllers per feature
-    providers.dart  the one place where interfaces are bound to implementations
+    repositories/  interfaces the app needs: SongLibrary, LyricsStore, LyricsSearch, DraftStore, AudioPlayer…
+  data/          Implementations of those interfaces
+    android/       MediaStore, tags, intents, artwork through the MediaBridge channel
+    platform/      plugin adapters: just_audio, file_picker, share_plus
+    remote/        lyrics providers and the update feed
+    drafts/ library/ settings/   JSON files and prefs
+  core/
+    theme/         colours, type, radii (app_colors), ThemeData (app_theme), motion tokens (app_motion)
+    ui/            shared widgets: AppButton, AppCard, Segmented, ListRow, choice sheet, icons…
+  presentation/  One folder per feature: screen, Riverpod controller, and its widgets/
+    common/        widgets more than one feature uses (artwork, back bar, credit line, lyrics view)
+    providers.dart the one place where interfaces are bound to implementations
 android/.../MediaBridge.kt   MediaStore songs and art, jaudiotagger lyrics tags, "Open with" intents
 ```
 
-Rules: widgets only read state and call controller methods. Controllers connect the domain to the player and storage. Logic that can be a pure function lives in `domain/` and has a test.
+Rules: widgets only read state and call controller methods. Controllers connect the domain to the player and storage. Logic that can be a pure function lives in `domain/` and has a test. Comments say why, not what.
+
+## Motion
+
+All curves and durations come from `core/theme/app_motion.dart`: `easeOut` (0.23, 1, 0.32, 1) for things arriving or leaving, `easeInOut` (0.77, 0, 0.175, 1) for things moving on screen, `sheet` (0.32, 0.72, 0, 1) for bottom sheets. Buttons sink to 0.97 for 120 ms. Anything done many times a minute (next line, hold, word to word) gets `quick` and no movement. With the system's "Remove animations" on, `AppMotion.reduced` keeps the fades and drops the movement.
 
 ## Library index
 

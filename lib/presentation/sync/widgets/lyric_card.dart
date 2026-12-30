@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/text/bidi.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
-import '../../../core/ui/button_group.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/formats/time_format.dart';
 import '../sync_controller.dart';
 import 'singer_sheet.dart';
 
-/// Port of the web `LyricsCardV2`. Tap to jump to the line, double-tap to edit its text,
-/// long-press to set its singer, arrows nudge its timestamp by 50 ms.
+/// One line in line-by-line sync. Tap to jump to it, double-tap to edit its text,
+/// long-press to set its singer; on the active line, arrows nudge its timestamp by 50 ms.
 class LyricCard extends ConsumerWidget {
   const LyricCard({
     super.key,
@@ -34,20 +35,24 @@ class LyricCard extends ConsumerWidget {
     final time = line.time;
     final singer = ref.watch(syncProvider.select((s) => s.singers.where((v) => v.id == line.singer).firstOrNull));
 
+    final colors = context.colors;
+    final textColor = isActive
+        ? colors.foreground
+        : time == null
+        ? colors.mutedForeground
+        : colors.foreground.withValues(alpha: 0.7);
+
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      duration: AppMotion.quick,
+      curve: Curves.ease,
       constraints: const BoxConstraints(minHeight: 60),
-      padding: const EdgeInsets.only(right: 10),
       decoration: BoxDecoration(
-        color: context.colors.card,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: isActive ? context.colors.activeBorder : context.colors.subtle, width: 2),
+        color: isActive ? colors.secondary : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
           children: [
             // Taps on the lyric only, so quick taps on the nudge buttons never count as a double-tap.
             Expanded(
@@ -57,7 +62,7 @@ class LyricCard extends ConsumerWidget {
                 onDoubleTap: () => sync.startEditing(index),
                 onLongPress: () => SingerSheet.show(context, index),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 0, 8),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 8, 12),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: isEditing
@@ -67,6 +72,7 @@ class LyricCard extends ConsumerWidget {
                             onChanged: (text) => sync.rename(index, text),
                             onFieldSubmitted: (_) => sync.startEditing(null),
                             onTapOutside: (_) => sync.startEditing(null),
+                            decoration: InputDecoration(fillColor: colors.page),
                           )
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,18 +82,25 @@ class LyricCard extends ConsumerWidget {
                                 Text(
                                   singer.name,
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.colors.faded,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.mutedForeground,
                                   ),
                                 ),
-                              Text(
-                                line.text,
+                              AnimatedDefaultTextStyle(
+                                duration: AppMotion.quick,
+                                curve: Curves.ease,
                                 style: TextStyle(
-                                  fontSize: line.isBackground ? 13 : 14,
+                                  fontFamily: AppFonts.sans,
+                                  fontSize: line.isBackground ? 15 : 17,
+                                  height: 1.3,
                                   fontWeight: FontWeight.w600,
                                   fontStyle: line.isBackground ? FontStyle.italic : FontStyle.normal,
-                                  color: line.isBackground ? context.colors.mutedForeground : null,
+                                  color: line.isBackground ? colors.mutedForeground : textColor,
+                                ),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: Text(line.text, textDirection: directionOf(line.text)),
                                 ),
                               ),
                             ],
@@ -97,33 +110,56 @@ class LyricCard extends ConsumerWidget {
               ),
             ),
             // Laid out even before the line is synced, so the lyric keeps the same width when it gets a time.
-            Visibility(
-              visible: time != null,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: Center(
-                child: ButtonGroup(
-                  children: [
-                    AppButton.icon(onPressed: () => sync.nudge(index, -_step), icon: AppIcons.chevronLeft, height: 32),
-                    Container(
-                      height: 32,
-                      color: context.colors.card,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      alignment: Alignment.center,
-                      child: Text(
-                        formatLrcTime(time ?? 0),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: AppFonts.mono),
-                      ),
-                    ),
-                    AppButton.icon(onPressed: () => sync.nudge(index, _step), icon: AppIcons.chevronRight, height: 32),
-                  ],
+            // The arrows only show on the line being worked on.
+            Row(
+              children: [
+                _Shown(
+                  isActive && time != null,
+                  AppButton.icon(
+                    onPressed: () => sync.nudge(index, -_step),
+                    icon: AppIcons.chevronLeft,
+                    height: 40,
+                    tooltip: '50 ms earlier',
+                  ),
                 ),
-              ),
+                _Shown(
+                  time != null,
+                  Text(
+                    formatLrcTime(time ?? 0),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      fontFamily: AppFonts.mono,
+                      color: isActive ? colors.foreground : colors.mutedForeground,
+                    ),
+                  ),
+                ),
+                _Shown(
+                  isActive && time != null,
+                  AppButton.icon(
+                    onPressed: () => sync.nudge(index, _step),
+                    icon: AppIcons.chevronRight,
+                    height: 40,
+                    tooltip: '50 ms later',
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class _Shown extends StatelessWidget {
+  const _Shown(this.visible, this.child);
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Visibility(visible: visible, maintainSize: true, maintainAnimation: true, maintainState: true, child: child);
 }

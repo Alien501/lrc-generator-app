@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
-import '../../../core/ui/button_group.dart';
 import '../../../domain/formats/time_format.dart';
 import '../player_controller.dart';
 
-/// Play/pause, a draggable seek bar, ±5s and playback speed.
 class MusicPlayer extends ConsumerWidget {
   const MusicPlayer({super.key});
 
@@ -18,22 +17,33 @@ class MusicPlayer extends ConsumerWidget {
     final playing = ref.watch(playerProvider.select((s) => s.playing));
 
     return Row(
-      spacing: 8,
+      spacing: 4,
       children: [
-        IconButton(
-          onPressed: player.toggle,
-          tooltip: playing ? 'Pause' : 'Play',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-          icon: AppIcon(playing ? AppIcons.pause : AppIcons.play, color: context.colors.primary, size: 38),
+        Tooltip(
+          message: playing ? 'Pause' : 'Play',
+          child: Material(
+            color: context.colors.primary,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: player.toggle,
+              child: SizedBox.square(
+                dimension: 42,
+                child: Center(
+                  child: AppIcon(
+                    playing ? AppIcons.pause : AppIcons.play,
+                    color: context.colors.primaryForeground,
+                    size: 26,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
+        const SizedBox(width: 6),
         const Expanded(child: _SeekBar()),
-        ButtonGroup(
-          children: [
-            AppButton.icon(onPressed: () => player.skip(-5), icon: AppIcons.rewind5, height: 32, tooltip: '-5s'),
-            AppButton.icon(onPressed: () => player.skip(5), icon: AppIcons.forward5, height: 32, tooltip: '+5s'),
-          ],
-        ),
+        AppButton.icon(onPressed: () => player.skip(-5), icon: AppIcons.rewind5, tooltip: '-5s'),
+        AppButton.icon(onPressed: () => player.skip(5), icon: AppIcons.forward5, tooltip: '+5s'),
         const _SpeedMenu(),
       ],
     );
@@ -79,22 +89,20 @@ class _SeekBarState extends ConsumerState<_SeekBar> {
                   alignment: Alignment.centerLeft,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                       child: LinearProgressIndicator(
                         value: fraction,
-                        minHeight: _dragFraction == null ? 6 : 9,
-                        backgroundColor: context.colors.border,
+                        minHeight: _dragFraction == null ? 4 : 6,
+                        backgroundColor: context.colors.secondary,
                       ),
                     ),
                     Align(
                       alignment: Alignment(fraction * 2 - 1, 0),
-                      child: Container(
-                        width: 4,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: context.colors.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                      child: AnimatedContainer(
+                        duration: AppMotion.press,
+                        width: _dragFraction == null ? 10 : 14,
+                        height: _dragFraction == null ? 10 : 14,
+                        decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
                       ),
                     ),
                   ],
@@ -142,15 +150,13 @@ class _SpeedMenu extends ConsumerWidget {
       tooltip: 'Playback speed',
       initialValue: speed,
       onSelected: ref.read(playerProvider.notifier).setSpeed,
-      color: context.colors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        side: BorderSide(color: context.colors.border),
-      ),
       itemBuilder: (_) => [for (final s in _speeds) PopupMenuItem(value: s, height: 36, child: Text('${_label(s)}x'))],
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        child: Text('${_label(speed)}x', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        child: Text(
+          '${_label(speed)}×',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: AppFonts.mono),
+        ),
       ),
     );
   }

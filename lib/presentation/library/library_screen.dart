@@ -3,20 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/ui/app_icon.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/ui/app_card.dart';
-import '../../domain/entities/lyrics_filter.dart';
+import '../../core/ui/app_icon.dart';
+import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
-import '../batch/batch_screen.dart';
+import '../batch/widgets/batch_banner.dart';
+import '../batch/widgets/start_batch_sheet.dart';
 import '../providers.dart';
 import '../settings/settings_screen.dart';
 import '../song/song_screen.dart';
 import 'library_controller.dart';
 import 'widgets/access_prompt.dart';
-import 'widgets/lyrics_filter_bar.dart';
 import 'widgets/song_tile.dart';
+import 'widgets/view_buttons.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -28,8 +29,9 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   late final AppLifecycleListener _lifecycle;
   late final StreamSubscription<Song> _incoming;
-  String _query = '';
-  LyricsFilter _filter = LyricsFilter.all;
+
+  /// Picked songs, by path; null when not picking.
+  Set<String>? _selected;
 
   @override
   void initState() {
@@ -61,143 +63,148 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   void _open(Song song) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SongScreen(song: song)));
 
-  void _openBatch() =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BatchScreen()));
+  void _toggle(Song song) => setState(() {
+    final selected = _selected ??= {};
+    if (!selected.remove(song.path)) selected.add(song.path);
+  });
+
+  void _select(Iterable<Song> songs) => setState(() => _selected = {for (final s in songs) s.path});
+
+  Future<void> _findLyrics(List<Song> songs) async {
+    if (await StartBatchSheet.show(context, songs) && mounted) setState(() => _selected = null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryProvider);
+    final selected = _selected;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(onPick: _pickSong, onBatch: library.value is Songs ? _openBatch : null),
-            Expanded(
-              child: switch (library) {
-                AsyncData(value: NeedsAccess(:final denied)) => AccessPrompt(
-                  denied: denied,
-                  onAllow: ref.read(libraryProvider.notifier).requestAccess,
-                  onPick: _pickSong,
-                ),
-                AsyncData(value: Songs(:final checking)) => _SongList(
-                  songs: _search(ref.watch(filteredSongsProvider(_filter))),
-                  checking: checking,
-                  filter: _filter,
-                  searching: _query.trim().isNotEmpty,
-                  onQuery: (q) => setState(() => _query = q),
-                  onFilter: (f) => setState(() => _filter = f),
-                  onRefresh: ref.read(libraryProvider.notifier).rescan,
-                  onOpen: _open,
-                ),
-                AsyncError(:final error) => _Message('Could not read your music.\n$error'),
-                _ => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-              },
+    return PopScope(
+      canPop: selected == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _selected = null);
+      },
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: switch (library) {
+            AsyncData(value: NeedsAccess(:final denied)) => AccessPrompt(
+              denied: denied,
+              onAllow: ref.read(libraryProvider.notifier).requestAccess,
+              onPick: _pickSong,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Song> _search(List<Song> songs) {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return songs;
-    return songs.where((s) => s.title.toLowerCase().contains(q) || s.artist.toLowerCase().contains(q)).toList();
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.onPick, required this.onBatch});
-
-  final VoidCallback onPick;
-
-  /// Null while there is no library to work through.
-  final VoidCallback? onBatch;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Text('LRC Generator', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            AsyncData(value: final Songs songs) => _Library(
+              library: songs,
+              selected: selected,
+              onOpen: (song) => selected == null ? _open(song) : _toggle(song),
+              onLongPress: _toggle,
+              onStartSelecting: () => _select(const []),
+              onSelect: _select,
+              onStopSelecting: () => setState(() => _selected = null),
+              onFindLyrics: _findLyrics,
+              onPick: _pickSong,
             ),
-            if (onBatch != null) ...[
-              AppButton.icon(onPressed: onBatch, icon: AppIcons.download, tooltip: 'Batch download lyrics'),
-              const SizedBox(width: 6),
-            ],
-            AppButton.icon(onPressed: onPick, icon: AppIcons.folder, tooltip: 'Pick a song from files'),
-            const SizedBox(width: 6),
-            AppButton.icon(
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
-              icon: AppIcons.settings,
-              tooltip: 'Settings',
-            ),
-          ],
+            AsyncError(:final error) => _Message('Could not read your music.\n$error'),
+            _ => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          },
         ),
       ),
     );
   }
 }
 
-class _SongList extends StatelessWidget {
-  const _SongList({
-    required this.songs,
-    required this.checking,
-    required this.filter,
-    required this.searching,
-    required this.onQuery,
-    required this.onFilter,
-    required this.onRefresh,
+class _Library extends ConsumerWidget {
+  const _Library({
+    required this.library,
+    required this.selected,
     required this.onOpen,
+    required this.onLongPress,
+    required this.onStartSelecting,
+    required this.onSelect,
+    required this.onStopSelecting,
+    required this.onFindLyrics,
+    required this.onPick,
   });
 
-  final List<Song> songs;
-  final ({int done, int total})? checking;
-  final LyricsFilter filter;
-  final bool searching;
-  final ValueChanged<String> onQuery;
-  final ValueChanged<LyricsFilter> onFilter;
-  final Future<void> Function() onRefresh;
+  final Songs library;
+  final Set<String>? selected;
   final ValueChanged<Song> onOpen;
+  final ValueChanged<Song> onLongPress;
+  final VoidCallback onStartSelecting;
+  final ValueChanged<Iterable<Song>> onSelect;
+  final VoidCallback onStopSelecting;
+  final ValueChanged<List<Song>> onFindLyrics;
+  final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final songs = ref.watch(visibleSongsProvider);
+    final selected = this.selected;
+    final searching = ref.watch(songSearchProvider).trim().isNotEmpty;
+    final filtered = ref.watch(songViewProvider.select((v) => v.filterCount > 0));
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: TextField(
-            onChanged: onQuery,
-            decoration: InputDecoration(
-              hintText: 'Search songs or artists',
-              prefixIcon: Padding(
-                padding: EdgeInsets.all(10),
-                child: AppIcon(AppIcons.search, color: context.colors.mutedForeground, size: 18),
-              ),
-              prefixIconConstraints: BoxConstraints(),
-            ),
-          ),
+        AnimatedSwitcher(
+          duration: AppMotion.standard,
+          switchInCurve: AppMotion.easeOut,
+          switchOutCurve: AppMotion.easeOut,
+          child: selected == null
+              ? _Header(library: library, onSelect: onStartSelecting, onPick: onPick)
+              : _SelectingHeader(
+                  count: selected.length,
+                  allShown: songs.isNotEmpty && songs.every((s) => selected.contains(s.path)),
+                  onClose: onStopSelecting,
+                  onAll: () => onSelect(songs),
+                  onNone: () => onSelect(const []),
+                ),
         ),
-        const SizedBox(height: 8),
-        LyricsFilterBar(selected: filter, onSelected: onFilter),
-        if (checking case (:final done, :final total)) _Checking(done: done, total: total),
-        const SizedBox(height: 8),
+        const _SearchField(),
+        const SizedBox(height: 14),
+        const ViewButtons(),
+        const SizedBox(height: 10),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: onRefresh,
+            onRefresh: ref.read(libraryProvider.notifier).rescan,
             child: songs.isEmpty
-                ? ListView(children: [_Message(_emptyMessage)])
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                ? ListView(
+                    children: [_Message(_emptyMessage(searching: searching, filtered: filtered))],
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.only(top: 4, bottom: 32),
                     itemCount: songs.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, i) => SongTile(song: songs[i], onTap: () => onOpen(songs[i])),
+                    itemExtent: 76,
+                    itemBuilder: (context, i) {
+                      final song = songs[i];
+                      return SongTile(
+                        song: song,
+                        selected: selected?.contains(song.path),
+                        onTap: () => onOpen(song),
+                        onLongPress: () => onLongPress(song),
+                      );
+                    },
+                  ),
+          ),
+        ),
+        AnimatedSize(
+          duration: AppMotion.standard,
+          curve: AppMotion.easeOut,
+          child: AnimatedSwitcher(
+            duration: AppMotion.standard,
+            transitionBuilder: (child, animation) => AppMotion.fadeRise(context, child, animation),
+            child: selected == null
+                ? const SafeArea(top: false, child: BatchBanner())
+                : _SelectionBar(
+                    songs: [
+                      for (final s in library.all)
+                        if (selected.contains(s.path)) s,
+                    ],
+                    missing: [
+                      for (final s in songs)
+                        if (library.statusOf(s)?.timing == LyricsTiming.none) s,
+                    ],
+                    onSelect: onSelect,
+                    onFindLyrics: onFindLyrics,
                   ),
           ),
         ),
@@ -205,43 +212,184 @@ class _SongList extends StatelessWidget {
     );
   }
 
-  String get _emptyMessage {
+  String _emptyMessage({required bool searching, required bool filtered}) {
     if (searching) return 'No matches.';
-    if (filter == LyricsFilter.all) return 'No songs found on this device.';
-    if (checking != null) return 'Still checking songs for lyrics…';
-    return 'No songs in "${filter.label}".';
+    if (!filtered) return 'No songs found on this device.';
+    if (library.checking != null) return 'Still checking songs for lyrics…';
+    return 'No songs match these filters.';
   }
 }
 
-/// A slim progress line while new or changed songs are checked for lyrics.
-class _Checking extends StatelessWidget {
-  const _Checking({required this.done, required this.total});
+class _Header extends StatelessWidget {
+  const _Header({required this.library, required this.onSelect, required this.onPick});
 
-  final int done;
-  final int total;
+  final Songs library;
+  final VoidCallback onSelect;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = context.colors.mutedForeground;
+    final count = library.all.length;
+    final withLyrics = library.statuses.values.where((s) => s.exists).length;
+    final checking = library.checking;
+
+    return Padding(
+      key: const ValueKey('library'),
+      padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                const Text('Library', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -0.8)),
+                Text(
+                  checking == null
+                      ? '$count ${count == 1 ? 'song' : 'songs'} · $withLyrics with lyrics'
+                      : 'Checking lyrics ${checking.done} of ${checking.total}…',
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
+              ],
+            ),
+          ),
+          AppButton.icon(
+            onPressed: count == 0 ? null : onSelect,
+            icon: AppIcons.download,
+            tooltip: 'Find lyrics for many songs',
+          ),
+          AppButton.icon(onPressed: onPick, icon: AppIcons.folder, tooltip: 'Open a song from files'),
+          AppButton.icon(
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+            icon: AppIcons.settings,
+            tooltip: 'Settings',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectingHeader extends StatelessWidget {
+  const _SelectingHeader({
+    required this.count,
+    required this.allShown,
+    required this.onClose,
+    required this.onAll,
+    required this.onNone,
+  });
+
+  final int count;
+  final bool allShown;
+  final VoidCallback onClose;
+  final VoidCallback onAll;
+  final VoidCallback onNone;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      key: const ValueKey('selecting'),
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
       child: Row(
-        spacing: 10,
+        spacing: 4,
         children: [
+          AppButton.icon(onPressed: onClose, icon: AppIcons.close, tooltip: 'Stop selecting'),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: total == 0 ? null : done / total,
-                minHeight: 3,
-                backgroundColor: context.colors.border,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  count == 0 ? 'Select songs' : '$count selected',
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.5),
+                ),
+                Text(
+                  'To find lyrics for all of them at once',
+                  style: TextStyle(fontSize: 13, color: context.colors.mutedForeground),
+                ),
+              ],
             ),
           ),
-          Text(
-            'Checking lyrics $done of $total',
-            style: TextStyle(fontSize: 11, fontFamily: AppFonts.mono, color: context.colors.mutedForeground),
+          AppButton(
+            onPressed: allShown ? onNone : onAll,
+            label: allShown ? 'None' : 'All',
+            variant: ButtonVariant.ghost,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SearchField extends ConsumerWidget {
+  const _SearchField();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: TextField(
+        onChanged: ref.read(songSearchProvider.notifier).set,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search songs, artists, albums',
+          prefixIcon: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: AppIcon(AppIcons.search, color: context.colors.mutedForeground, size: 18),
+          ),
+          prefixIconConstraints: const BoxConstraints(),
+        ),
+      ),
+    );
+  }
+}
+
+/// While picking: quick ways to pick, and the one thing to do with them.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({required this.songs, required this.missing, required this.onSelect, required this.onFindLyrics});
+
+  final List<Song> songs;
+
+  /// Shown songs that have no lyrics yet.
+  final List<Song> missing;
+  final ValueChanged<Iterable<Song>> onSelect;
+  final ValueChanged<List<Song>> onFindLyrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = songs.length;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: context.colors.page,
+        border: Border(top: BorderSide(color: context.colors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: Row(
+            spacing: 10,
+            children: [
+              AppButton(
+                onPressed: missing.isEmpty ? null : () => onSelect(missing),
+                label: 'No lyrics (${missing.length})',
+                variant: ButtonVariant.secondary,
+                height: 48,
+              ),
+              Expanded(
+                child: AppButton(
+                  onPressed: count == 0 ? null : () => onFindLyrics(songs),
+                  icon: AppIcons.download,
+                  label: count == 0 ? 'Find lyrics' : 'Find lyrics for $count',
+                  height: 48,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -255,7 +403,7 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(40),
       child: Text(
         text,
         textAlign: TextAlign.center,

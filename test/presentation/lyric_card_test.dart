@@ -59,24 +59,26 @@ class _HalfSynced extends SyncController {
 
 void main() {
   Future<ProviderContainer> pump(WidgetTester tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        audioPlayerProvider.overrideWithValue(_Silent()),
-        playerProvider.overrideWith(_Song.new),
-        syncProvider.overrideWith(_Lyrics.new),
-      ],
-      child: MaterialApp(
-        theme: buildAppTheme(Brightness.light),
-        home: Scaffold(
-          body: Consumer(
-            builder: (context, ref, _) {
-              final session = ref.watch(syncProvider);
-              return LyricCard(index: 0, line: session.lines[0], isActive: false, isEditing: session.editingLine == 0);
-            },
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioPlayerProvider.overrideWithValue(_Silent()),
+          playerProvider.overrideWith(_Song.new),
+          syncProvider.overrideWith(_Lyrics.new),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) {
+                final session = ref.watch(syncProvider);
+                return LyricCard(index: 0, line: session.lines[0], isActive: true, isEditing: session.editingLine == 0);
+              },
+            ),
           ),
         ),
       ),
-    ));
+    );
     return ProviderScope.containerOf(tester.element(find.byType(LyricCard)));
   }
 
@@ -108,28 +110,30 @@ void main() {
   });
 
   testWidgets('an unsynced line keeps room for the timing buttons, so it does not reflow once synced', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        audioPlayerProvider.overrideWithValue(_Silent()),
-        playerProvider.overrideWith(_Song.new),
-        syncProvider.overrideWith(_HalfSynced.new),
-      ],
-      child: MaterialApp(
-        theme: buildAppTheme(Brightness.light),
-        home: Scaffold(
-          body: Consumer(
-            builder: (context, ref, _) {
-              final lines = ref.watch(syncProvider).lines;
-              return Column(
-                children: [
-                  for (var i = 0; i < 2; i++) LyricCard(index: i, line: lines[i], isActive: false, isEditing: false),
-                ],
-              );
-            },
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioPlayerProvider.overrideWithValue(_Silent()),
+          playerProvider.overrideWith(_Song.new),
+          syncProvider.overrideWith(_HalfSynced.new),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) {
+                final lines = ref.watch(syncProvider).lines;
+                return Column(
+                  children: [
+                    for (var i = 0; i < 2; i++) LyricCard(index: i, line: lines[i], isActive: false, isEditing: false),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
-    ));
+    );
 
     final lyricAreas = find.byWidgetPredicate((w) => w is GestureDetector && w.onDoubleTap != null);
     final synced = tester.getSize(lyricAreas.at(0));

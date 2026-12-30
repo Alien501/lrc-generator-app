@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
@@ -22,8 +23,6 @@ class CalibrationScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tap timing', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: context.colors.card,
-        surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(
         child: Padding(
@@ -88,15 +87,14 @@ class _Beats extends StatelessWidget {
       children: [
         for (final (i, time) in track.clickTimes.indexed)
           AnimatedContainer(
-            duration: const Duration(milliseconds: 80),
+            duration: AppMotion.press,
             width: 14,
             height: 14,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: active && position >= time && position < time + 0.15
                   ? context.colors.primary
-                  : (i < track.countIn ? context.colors.border : context.colors.secondary),
-              border: Border.all(color: context.colors.border),
+                  : (i < track.countIn ? context.colors.activeBorder : context.colors.border),
             ),
           ),
       ],
@@ -119,16 +117,12 @@ class _TapPad extends StatelessWidget {
       },
       child: Container(
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.colors.secondary,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: context.colors.border),
-        ),
+        decoration: BoxDecoration(color: context.colors.secondary, borderRadius: BorderRadius.circular(AppRadius.lg)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            const Text('Tap on the beat', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Text('Tap on the beat', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             Text('$taps taps', style: TextStyle(color: context.colors.mutedForeground)),
           ],
         ),

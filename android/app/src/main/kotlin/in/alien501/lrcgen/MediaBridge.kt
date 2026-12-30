@@ -108,6 +108,7 @@ class MediaBridge(
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.DATE_MODIFIED,
             MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
         val songs = mutableListOf<Map<String, Any?>>()
         context.contentResolver.query(
@@ -126,6 +127,7 @@ class MediaBridge(
                     "durationMs" to cursor.getLong(4),
                     "path" to cursor.getString(5),
                     "version" to "${cursor.getLong(6)}:${cursor.getLong(7)}",
+                    "addedSeconds" to cursor.getLong(8),
                 )
             }
         }

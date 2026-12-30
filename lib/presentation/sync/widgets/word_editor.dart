@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
 import '../../../core/ui/app_icon.dart';
-import '../../../core/ui/button_group.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/formats/time_format.dart';
 import '../../../domain/sync/word_editing.dart';
@@ -105,22 +104,16 @@ class _Edge extends StatelessWidget {
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: context.colors.mutedForeground),
         ),
       ),
-      ButtonGroup(
-        children: [
-          AppButton.icon(onPressed: () => onNudge(-1), icon: AppIcons.chevronLeft, tooltip: '$label 50 ms earlier'),
-          Container(
-            width: 92,
-            height: 36,
-            color: context.colors.secondary,
-            alignment: Alignment.center,
-            child: Text(
-              formatLrcTime(time),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: AppFonts.mono),
-            ),
-          ),
-          AppButton.icon(onPressed: () => onNudge(1), icon: AppIcons.chevronRight, tooltip: '$label 50 ms later'),
-        ],
+      AppButton.icon(onPressed: () => onNudge(-1), icon: AppIcons.chevronLeft, tooltip: '$label 50 ms earlier'),
+      SizedBox(
+        width: 96,
+        child: Text(
+          formatLrcTime(time),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, fontFamily: AppFonts.mono),
+        ),
       ),
+      AppButton.icon(onPressed: () => onNudge(1), icon: AppIcons.chevronRight, tooltip: '$label 50 ms later'),
     ],
   );
 }
@@ -153,10 +146,7 @@ class _Syllables extends ConsumerWidget {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: context.colors.secondary,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
+          decoration: BoxDecoration(color: context.colors.secondary, borderRadius: BorderRadius.circular(AppRadius.sm)),
           child: Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -177,7 +167,7 @@ class _Syllables extends ConsumerWidget {
                       letter,
                       style: TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: part.index == selected ? context.colors.foreground : context.colors.mutedForeground,
                       ),
                     ),
@@ -224,7 +214,7 @@ class _Gap extends StatelessWidget {
             height: cut ? 30 : 14,
             decoration: BoxDecoration(
               color: context.colors.foreground.withValues(alpha: cut ? 1 : 0.25),
-              borderRadius: BorderRadius.circular(1),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
           ),
         ),

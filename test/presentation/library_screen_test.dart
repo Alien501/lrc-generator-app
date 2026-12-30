@@ -61,41 +61,75 @@ class _NoCache implements LibraryCache {
   Future<void> save(List<IndexedSong> songs) async {}
 }
 
+Future<void> _pump(WidgetTester tester) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        storagePermissionProvider.overrideWithValue(_Granted()),
+        songLibraryProvider.overrideWithValue(_Library()),
+        lyricsStatusScannerProvider.overrideWithValue(_Scanner()),
+        libraryCacheProvider.overrideWithValue(_NoCache()),
+        incomingAudioProvider.overrideWithValue(_NothingIncoming()),
+        draftIdentitiesProvider.overrideWith((ref) async => {'/music/Bare.mp3'}),
+        artworkProvider.overrideWith((ref, song) async => null),
+      ],
+      child: MaterialApp(theme: buildAppTheme(Brightness.light), home: const LibraryScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('filter chips narrow the list by where the lyrics are', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storagePermissionProvider.overrideWithValue(_Granted()),
-          songLibraryProvider.overrideWithValue(_Library()),
-          lyricsStatusScannerProvider.overrideWithValue(_Scanner()),
-          libraryCacheProvider.overrideWithValue(_NoCache()),
-          incomingAudioProvider.overrideWithValue(_NothingIncoming()),
-          draftIdentitiesProvider.overrideWith((ref) async => {'/music/Bare.mp3'}),
-          artworkProvider.overrideWith((ref, song) async => null),
-        ],
-        child: MaterialApp(theme: buildAppTheme(Brightness.light), home: const LibraryScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets('filter buttons narrow the list by its lyrics', (tester) async {
+    await _pump(tester);
 
-    expect(find.text('Synced · .lrc'), findsOneWidget);
-    expect(find.text('Plain · Tags'), findsOneWidget);
-    expect(find.text('In progress'), findsOneWidget);
+    expect(find.text('Synced'), findsOneWidget);
+    expect(find.text('.lrc'), findsOneWidget);
+    expect(find.text('Not synced'), findsOneWidget);
+    expect(find.text('tags'), findsOneWidget);
+    expect(find.textContaining('Draft · '), findsOneWidget);
 
-    Future<List<String>> showWith(String chip) async {
-      await tester.tap(find.text(chip));
+    List<String> shown() => [
+      for (final s in _songs)
+        if (find.text(s.title).evaluate().isNotEmpty) s.title,
+    ];
+    Future<void> choose(String button, String option) async {
+      await tester.tap(find.text(button).first);
       await tester.pumpAndSettle();
-      return [
-        for (final s in _songs)
-          if (find.text(s.title).evaluate().isNotEmpty) s.title,
-      ];
+      await tester.tap(find.text(option).last);
+      await tester.pumpAndSettle();
     }
 
-    expect(await showWith('With lyrics'), ['Has LRC', 'Has Tags']);
-    expect(await showWith('Lyrics file'), ['Has LRC']);
-    expect(await showWith('Embedded'), ['Has Tags']);
-    expect(await showWith('No lyrics'), ['Bare']);
-    expect(await showWith('All'), ['Has LRC', 'Has Tags', 'Bare']);
+    await choose('Lyrics', 'Synced');
+    expect(shown(), ['Has LRC']);
+    await choose('Synced', 'No lyrics');
+    expect(shown(), ['Bare']);
+    await choose('No lyrics', 'Any');
+    await choose('Kept in', 'In tags');
+    expect(shown(), ['Has Tags']);
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(shown(), ['Has LRC', 'Has Tags', 'Bare']);
+  });
+
+  testWidgets('picking songs for lyrics, quickly picking those without any', (tester) async {
+    await _pump(tester);
+
+    await tester.longPress(find.text('Has LRC'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.text('Find lyrics for 1'), findsOneWidget);
+
+    await tester.tap(find.text('No lyrics (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 selected'), findsOneWidget);
+
+    await tester.tap(find.text('Find lyrics for 3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find lyrics for 3 songs'), findsOneWidget);
   });
 }

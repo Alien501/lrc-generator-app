@@ -104,7 +104,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Buy me a coffee'), 300);
 
     expect(find.text('Alien501 👽'), findsOneWidget);
-    expect(find.text('Source Code'), findsOneWidget);
+    expect(find.text('Source code'), findsOneWidget);
     expect(find.text('Buy me a coffee'), findsOneWidget);
   });
 

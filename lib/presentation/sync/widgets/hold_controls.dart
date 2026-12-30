@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
 import '../sync_controller.dart';
 
@@ -46,11 +47,16 @@ class _HoldControlsState extends ConsumerState<HoldControls> {
       onPointerDown: (e) => _press(e.pointer),
       onPointerUp: (e) => _release(e.pointer),
       onPointerCancel: (e) => _release(e.pointer),
-      child: _Pad(
-        caption: held ? 'Let go when it ends' : 'Hold while you hear',
-        text: word,
-        background: held ? context.colors.foreground : context.colors.primary,
-        foreground: held ? context.colors.page : context.colors.primaryForeground,
+      child: AnimatedScale(
+        scale: held && !AppMotion.reduced(context) ? 0.97 : 1,
+        duration: AppMotion.press,
+        curve: AppMotion.easeOut,
+        child: _Pad(
+          caption: held ? 'Let go when it ends' : 'Hold while you hear',
+          text: word,
+          background: held ? context.colors.success : context.colors.primary,
+          foreground: held ? context.colors.page : context.colors.primaryForeground,
+        ),
       ),
     );
   }
@@ -88,10 +94,11 @@ class _Pad extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     child: AnimatedContainer(
-      duration: const Duration(milliseconds: 90),
-      height: 72,
+      duration: AppMotion.quick,
+      curve: AppMotion.easeOut,
+      height: 76,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadius.md)),
+      decoration: ShapeDecoration(color: background, shape: const StadiumBorder()),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,7 +114,7 @@ class _Pad extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: foreground),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: foreground),
             ),
         ],
       ),

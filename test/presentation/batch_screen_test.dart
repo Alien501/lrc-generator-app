@@ -10,7 +10,7 @@ import 'package:lrc_generator/domain/repositories/lyrics_search.dart';
 import 'package:lrc_generator/domain/repositories/lyrics_store.dart';
 import 'package:lrc_generator/domain/repositories/screen_awake.dart';
 import 'package:lrc_generator/presentation/batch/batch_controller.dart';
-import 'package:lrc_generator/presentation/batch/batch_screen.dart';
+import 'package:lrc_generator/presentation/batch/widgets/start_batch_sheet.dart';
 import 'package:lrc_generator/presentation/library/library_controller.dart';
 import 'package:lrc_generator/presentation/providers.dart';
 
@@ -86,7 +86,7 @@ class _Screen implements ScreenAwake {
 }
 
 void main() {
-  testWidgets('choose, download, preview and review on a small phone', (tester) async {
+  testWidgets('start from picked songs, download, preview and review on a small phone', (tester) async {
     tester.view
       ..physicalSize = const Size(320, 640)
       ..devicePixelRatio = 1;
@@ -106,35 +106,48 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: buildAppTheme(Brightness.light), home: const BatchScreen()),
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => StartBatchSheet.show(context, [_bells, _unsure, _synced]),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
       ),
     );
+    await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
-    final chips = find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal).first;
-    Future<void> filter(String label, {required double towards}) async {
-      await tester.dragUntilVisible(find.text(label), chips, Offset(towards, 0));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
-
-    // A filter lists only the songs that match it, all selected.
-    expect(find.text('2 of 2 selected'), findsOneWidget);
-    expect(find.text('Synced'), findsNothing);
-
-    // Seeing every song does not select the ones that have lyrics; doing so warns.
-    await filter('All songs', towards: -60);
-    expect(find.text('2 of 3 selected'), findsOneWidget);
-    await tester.tap(find.text('Select all'));
-    await tester.pumpAndSettle();
+    // Songs that have lyrics may be replaced, so that is said before starting.
+    expect(find.text('Find lyrics for 3 songs'), findsOneWidget);
     expect(find.text('1 already has lyrics, which may be replaced.'), findsOneWidget);
+    await tester.pumpWidget(Container());
+    container.read(batchProvider.notifier).reset();
 
-    // What is hidden again is not downloaded.
-    await filter('Without lyrics', towards: 60);
-    expect(find.text('Find lyrics for 2 songs'), findsOneWidget);
-
-    await tester.tap(find.text('Find lyrics for 2 songs'));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => StartBatchSheet.show(context, [_bells, _unsure]),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may be replaced'), findsNothing);
+    await tester.tap(find.text('Find lyrics'));
     await tester.pumpAndSettle();
     expect(find.text('1 saved · 1 to review'), findsOneWidget);
     expect(store.saved.keys, [_bells]);

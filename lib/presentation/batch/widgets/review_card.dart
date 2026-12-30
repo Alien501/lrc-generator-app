@@ -80,12 +80,11 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Text('Your song', style: muted),
                     Text(
                       _facts.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                     Text(
                       '${_facts.artist.isEmpty ? Song.unknownArtist : _facts.artist} · ${formatClock(_facts.duration)}',
@@ -115,10 +114,15 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                   controller: _query,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _search(),
-                  decoration: const InputDecoration(hintText: 'Song and artist'),
+                  decoration: InputDecoration(hintText: 'Song and artist', fillColor: context.colors.page),
                 ),
               ),
-              AppButton.icon(onPressed: _busy ? null : _search, icon: AppIcons.search, tooltip: 'Search again'),
+              AppButton.icon(
+                onPressed: _busy ? null : _search,
+                icon: AppIcons.search,
+                variant: ButtonVariant.primary,
+                tooltip: 'Search again',
+              ),
             ],
           ),
           if (_error case final error?) Text(error, style: TextStyle(fontSize: 12, color: context.colors.destructive)),
@@ -141,10 +145,7 @@ class _Option extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: context.colors.border),
-      ),
+      decoration: BoxDecoration(color: context.colors.page, borderRadius: BorderRadius.circular(AppRadius.sm)),
       child: Row(
         spacing: 4,
         children: [
@@ -165,7 +166,7 @@ class _Option extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    AppBadge(label: option.provider.label, color: context.colors.primary),
+                    AppBadge(label: option.provider.label, color: context.colors.mutedForeground),
                     if (option.timing != ResultTiming.unknown)
                       AppBadge(
                         label: option.timing.label,
@@ -180,10 +181,9 @@ class _Option extends StatelessWidget {
           AppButton.icon(
             onPressed: () => BatchPreviewSheet.showResult(context, option, onUse: onUse),
             icon: AppIcons.preview,
-            variant: ButtonVariant.ghost,
             tooltip: 'Preview lyrics',
           ),
-          AppButton(onPressed: onUse, label: 'Use'),
+          AppButton(onPressed: onUse, label: 'Use', height: 36),
         ],
       ),
     );

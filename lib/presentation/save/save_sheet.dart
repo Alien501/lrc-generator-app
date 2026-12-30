@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ui/segmented.dart';
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
 import '../../core/ui/app_icon.dart';
-import '../../core/ui/button_group.dart';
 import '../../domain/entities/export_format.dart';
 import '../../domain/entities/lrc_meta.dart';
 import '../../domain/entities/song.dart';
@@ -12,8 +13,8 @@ import '../../domain/formats/time_format.dart';
 import '../player/player_controller.dart';
 import 'save_actions.dart';
 
-/// Port of the web `SaveCard`: LRC header fields, then save next to the song, embed, save as, share or copy.
-/// SRT (subtitles for lyric videos) can be saved as, shared or copied.
+/// LRC header fields, then the ways out: beside the song, into its tags, save as, share or copy.
+/// SRT (subtitles for lyric videos) can only be saved as, shared or copied.
 class SaveSheet extends ConsumerStatefulWidget {
   const SaveSheet({super.key, required this.song});
 
@@ -21,6 +22,7 @@ class SaveSheet extends ConsumerStatefulWidget {
 
   static Future<void> show(BuildContext context, Song song) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
     isScrollControlled: true,
     builder: (_) => SaveSheet(song: song),
   );
@@ -117,18 +119,13 @@ class _SaveSheetState extends ConsumerState<SaveSheet> {
               Row(
                 children: [
                   const Expanded(
-                    child: Text('Save / Download', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    child: Text('Save', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                   ),
-                  ButtonGroup(
-                    children: [
-                      for (final format in ExportFormat.values)
-                        AppButton(
-                          onPressed: () => setState(() => _format = format),
-                          label: format.label,
-                          height: 32,
-                          variant: format == _format ? ButtonVariant.primary : ButtonVariant.secondary,
-                        ),
-                    ],
+                  Segmented(
+                    values: ExportFormat.values,
+                    selected: _format,
+                    labelOf: (f) => f.label,
+                    onSelected: (f) => setState(() => _format = f),
                   ),
                 ],
               ),

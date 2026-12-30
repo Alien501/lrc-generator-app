@@ -4,9 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
-import '../developer.dart';
+import '../developer_info.dart';
 
-/// Port of the web About card: who made it, how to reach them, source code and a coffee.
 class DeveloperCard extends StatelessWidget {
   const DeveloperCard({super.key});
 
@@ -15,7 +14,7 @@ class DeveloperCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         spacing: 14,
         children: [
@@ -24,7 +23,7 @@ class DeveloperCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: context.colors.secondary,
+                backgroundColor: context.colors.page,
                 child: Text(
                   Developer.initials,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.colors.primary),
@@ -46,12 +45,7 @@ class DeveloperCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (final link in Developer.links)
-                AppButton.icon(
-                  onPressed: () => _open(link.url),
-                  icon: link.icon,
-                  variant: ButtonVariant.ghost,
-                  tooltip: link.label,
-                ),
+                AppButton.icon(onPressed: () => _open(link.url), icon: link.icon, tooltip: link.label),
             ],
           ),
           Row(
@@ -61,50 +55,22 @@ class DeveloperCard extends StatelessWidget {
                 child: AppButton(
                   onPressed: () => _open(Developer.sourceCode),
                   icon: AppIcons.code,
-                  label: 'Source Code',
-                  height: 40,
+                  label: 'Source code',
+                  height: 44,
                 ),
               ),
-              Expanded(child: _CoffeeButton(onPressed: () => _open(Developer.buyMeACoffee))),
+              Expanded(
+                child: AppButton(
+                  onPressed: () => _open(Developer.buyMeACoffee),
+                  icon: AppIcons.coffee,
+                  label: 'Buy me a coffee',
+                  height: 44,
+                  colors: (BrandColors.coffee, Colors.black),
+                ),
+              ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Buy Me a Coffee's yellow, drawn locally instead of loading their image button.
-class _CoffeeButton extends StatelessWidget {
-  const _CoffeeButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFFFDD00),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        side: const BorderSide(color: Colors.black),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: const SizedBox(
-          height: 40,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 6,
-            children: [
-              AppIcon(AppIcons.coffee, color: Colors.black, size: 18),
-              Text(
-                'Buy me a coffee',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.black),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

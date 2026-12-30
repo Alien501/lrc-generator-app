@@ -6,7 +6,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
 import '../update_controller.dart';
 
-/// The installed version, and a check for a newer one.
 class UpdateRow extends ConsumerWidget {
   const UpdateRow({super.key});
 
@@ -24,7 +23,7 @@ class UpdateRow extends ConsumerWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Row(
         spacing: 12,
         children: [
@@ -35,9 +34,9 @@ class UpdateRow extends ConsumerWidget {
               children: [
                 Text(
                   installed == null ? 'LRC Generator' : 'Version $installed',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                 ),
-                if (message != null) Text(message, style: TextStyle(fontSize: 12, color: color)),
+                if (message != null) Text(message, style: TextStyle(fontSize: 13, color: color)),
               ],
             ),
           ),
@@ -45,14 +44,14 @@ class UpdateRow extends ConsumerWidget {
             AppButton(
               onPressed: () => launchUrl(update.download, mode: LaunchMode.externalApplication),
               label: 'Download',
-              height: 32,
+              height: 34,
             )
           else
             AppButton(
               onPressed: status is UpdateChecking ? null : ref.read(updateProvider.notifier).check,
               label: 'Check for updates',
-              variant: ButtonVariant.secondary,
-              height: 32,
+              variant: ButtonVariant.raised,
+              height: 34,
             ),
         ],
       ),

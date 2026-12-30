@@ -50,13 +50,13 @@ class Failed extends BatchStatus {
   final String message;
 }
 
-enum BatchPhase { choose, running, paused, done }
+enum BatchPhase { idle, running, paused, done }
 
 class BatchState {
   const BatchState({
     this.songs = const [],
     this.statuses = const {},
-    this.phase = BatchPhase.choose,
+    this.phase = BatchPhase.idle,
     this.format = BatchFormat.line,
     this.destination = BatchDestination.file,
     this.notice,
@@ -169,7 +169,7 @@ class BatchController extends Notifier<BatchState> {
     return resume();
   }
 
-  /// Back to choosing songs.
+  /// Done with this run; the library stops showing it.
   void reset() {
     _run++;
     state = BatchState(format: state.format, destination: state.destination);

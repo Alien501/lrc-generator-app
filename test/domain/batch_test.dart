@@ -69,11 +69,7 @@ void main() {
 
   group('converting', () {
     const credit = LyricsCredit(source: 'Lyrics from Unison', url: '', contributor: 'Mira');
-    const fetched = FetchedLyrics(
-      content: '[00:01.00]<00:01.00>Slow<00:01.50>',
-      extension: 'lrc',
-      credit: credit,
-    );
+    const fetched = FetchedLyrics(content: '[00:01.00]<00:01.00>Slow<00:01.50>', extension: 'lrc', credit: credit);
 
     test('line by line has no word times, and keeps the credit', () {
       final (:extension, :content) = convertLyrics(fetched, _song, BatchFormat.line)!;

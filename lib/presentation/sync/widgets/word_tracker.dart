@@ -5,8 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../sync_controller.dart';
 
-/// Port of the web `WordByWordControl`: a wide slider over the active line's characters,
-/// with a dot where each word starts.
+/// A wide slider over the active line's characters, with a dot where each word starts.
 class WordTracker extends ConsumerWidget {
   const WordTracker({super.key});
 
@@ -24,58 +23,57 @@ class WordTracker extends ConsumerWidget {
     final spans = words == null ? const <WordSpan>[] : WordSpan.of(words);
 
     return Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned.fill(
-                left: _thumbRadius,
-                right: _thumbRadius,
-                child: LayoutBuilder(
-                  builder: (context, box) => Stack(
-                    children: [
-                      for (final span in spans)
-                        Positioned(
-                          left: span.start / max * box.maxWidth - 2,
-                          top: box.maxHeight / 2 - 2,
-                          child: Container(
-                            width: 4,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: context.colors.foreground.withValues(alpha: 0.4),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                    ],
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          left: _thumbRadius,
+          right: _thumbRadius,
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(
+              children: [
+                for (final span in spans)
+                  Positioned(
+                    left: span.start / max * box.maxWidth - 2,
+                    top: box.maxHeight / 2 - 2,
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: context.colors.foreground.withValues(alpha: 0.4),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              SliderTheme(
-                data: SliderThemeData(
-                  trackHeight: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: _thumbRadius),
-                  activeTrackColor: context.colors.foreground.withValues(alpha: 0.2),
-                  inactiveTrackColor: context.colors.foreground.withValues(alpha: 0.1),
-                  thumbShape: _GripThumb(
-                    radius: _thumbRadius,
-                    fill: context.colors.primary,
-                    grip: context.colors.primaryForeground,
-                  ),
-                  overlayShape: SliderComponentShape.noOverlay,
-                  trackShape: const RoundedRectSliderTrackShape(),
-                ),
-                child: Slider(
-                  value: tracker.clamp(0, max),
-                  max: max,
-                  onChanged: words == null ? null : sync.track,
-                  onChangeEnd: (_) => sync.finishTrack(),
-                ),
-              ),
-            ],
-          );
+              ],
+            ),
+          ),
+        ),
+        SliderTheme(
+          data: SliderThemeData(
+            trackHeight: 24,
+            padding: const EdgeInsets.symmetric(horizontal: _thumbRadius),
+            activeTrackColor: context.colors.foreground.withValues(alpha: 0.2),
+            inactiveTrackColor: context.colors.foreground.withValues(alpha: 0.1),
+            thumbShape: _GripThumb(
+              radius: _thumbRadius,
+              fill: context.colors.primary,
+              grip: context.colors.primaryForeground,
+            ),
+            overlayShape: SliderComponentShape.noOverlay,
+            trackShape: const RoundedRectSliderTrackShape(),
+          ),
+          child: Slider(
+            value: tracker.clamp(0, max),
+            max: max,
+            onChanged: words == null ? null : sync.track,
+            onChangeEnd: (_) => sync.finishTrack(),
+          ),
+        ),
+      ],
+    );
   }
 }
 
-/// A filled circle with three bars, like the web slider's thumb.
 class _GripThumb extends SliderComponentShape {
   const _GripThumb({required this.radius, required this.fill, required this.grip});
 

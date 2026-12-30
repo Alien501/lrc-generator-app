@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_button.dart';
 import '../../../domain/entities/app_settings.dart';
@@ -13,8 +14,12 @@ import '../sync_controller.dart';
 class SyncGuide extends ConsumerWidget {
   const SyncGuide({super.key});
 
-  static Future<void> show(BuildContext context) =>
-      showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const SyncGuide());
+  static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    sheetAnimationStyle: AppMotion.sheetStyle,
+    isScrollControlled: true,
+    builder: (_) => const SyncGuide(),
+  );
 
   static const _line = [
     'Press play.',
@@ -99,18 +104,35 @@ class _Method extends StatelessWidget {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
+      child: AnimatedContainer(
+        duration: AppMotion.toggle,
+        curve: AppMotion.easeOut,
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: selected ? context.colors.primary : context.colors.border, width: 2),
+          color: selected ? context.colors.primary : context.colors.secondary,
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 2,
           children: [
-            Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-            Text(about, style: TextStyle(fontSize: 12, color: context.colors.mutedForeground)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: selected ? context.colors.primaryForeground : context.colors.foreground,
+              ),
+            ),
+            Text(
+              about,
+              style: TextStyle(
+                fontSize: 13,
+                color: selected
+                    ? context.colors.primaryForeground.withValues(alpha: 0.7)
+                    : context.colors.mutedForeground,
+              ),
+            ),
           ],
         ),
       ),

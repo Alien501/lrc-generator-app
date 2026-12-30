@@ -28,7 +28,7 @@ class VoiceButton extends ConsumerWidget {
       icon: AppIcons.mic,
       label: label,
       variant: variant,
-      height: 32,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       tooltip: 'Who sings this line',
     );

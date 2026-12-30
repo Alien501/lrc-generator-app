@@ -1,7 +1,7 @@
 name: lrc_generator
 description: "Sync lyrics to the songs on your phone and save them as LRC."
 publish_to: 'none'
-version: 1.1.5
+version: 1.1.6
 
 environment:
   sdk: ^3.13.7
@@ -40,8 +40,6 @@ flutter:
     - family: Geist
       fonts:
         - asset: assets/fonts/Geist-Regular.ttf
-        - asset: assets/fonts/Geist-Italic.ttf
-          style: italic
         - asset: assets/fonts/Geist-Medium.ttf
           weight: 500
         - asset: assets/fonts/Geist-SemiBold.ttf

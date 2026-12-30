@@ -27,19 +27,28 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        lyricsSearchesProvider.overrideWithValue([for (final p in LyricsProvider.values) _NoResults(p)]),
-      ],
-      child: MaterialApp(
-        theme: buildAppTheme(Brightness.light),
-        home: const Scaffold(
-          body: FetchSheet(
-            song: Song(id: 1, title: 'One Sun One Moon', artist: 'Anirudh Ravichander', album: '', path: '/a.mp3', duration: Duration.zero),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          lyricsSearchesProvider.overrideWithValue([for (final p in LyricsProvider.values) _NoResults(p)]),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          home: const Scaffold(
+            body: FetchSheet(
+              song: Song(
+                id: 1,
+                title: 'One Sun One Moon',
+                artist: 'Anirudh Ravichander',
+                album: '',
+                path: '/a.mp3',
+                duration: Duration.zero,
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Musixmatch'), findsOneWidget);

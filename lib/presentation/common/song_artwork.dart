@@ -6,7 +6,6 @@ import '../../core/theme/app_colors.dart';
 import '../../domain/entities/song.dart';
 import '../providers.dart';
 
-/// The song's cover art, or a music note while it loads or when there is none.
 class SongArtwork extends ConsumerWidget {
   const SongArtwork({super.key, required this.song, this.size = 40});
 
@@ -19,7 +18,7 @@ class SongArtwork extends ConsumerWidget {
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: BorderRadius.circular(size >= 48 ? AppRadius.sm : 8),
       child: SizedBox.square(
         dimension: size,
         child: bytes == null

@@ -6,13 +6,14 @@ Synced lyrics for the songs on your phone. See which songs have lyrics, download
 
 | Library | Word by word | Batch download |
 | --- | --- | --- |
-| ![Song list with lyrics status](docs/screenshots/library.webp) | ![Word-by-word sync with the word editor open](docs/screenshots/word.webp) | ![Choosing songs for a batch download](docs/screenshots/batch.webp) |
+| ![Song list with lyrics status](docs/screenshots/library.webp) | ![Word-by-word sync with the word editor open](docs/screenshots/word.webp) | ![Finding lyrics for many songs, one waiting for review](docs/screenshots/batch.webp) |
 
 ## Features
 
-- **Library** of every song on the phone with its lyrics status, and filters.
-- **Batch download** lyrics for many songs. Sure matches are saved by themselves; you review the rest.
+- **Library** of every song on the phone with its lyrics status. Sort by date added, title, artist or length; filter by lyrics, where they are kept, and when the song was added.
+- **Batch download** lyrics for many songs: long-press a song (or tap the download button) to pick songs in the library, then find lyrics for all of them. Sure matches are saved by themselves; you review the rest. It keeps running when you go back to the library.
 - **Sync** by tapping each line, or by holding a button or sliding through each word. Undo and redo everything.
+- **Fix existing lyrics**: open a song that already has an `.lrc`, a `.ttml` or lyrics in its tags, then nudge lines, shift everything earlier or later, fix single words, or sync it again from scratch.
 - **Edit words**: hear one, fix when it starts and ends, split it into syllables.
 - **Fetch lyrics** from [LRC.RED](https://lrc.red), [Unison](https://unison.betterlyrics.org) and [LRCLIB](https://lrclib.net) in one search.
 - **Singers and background vocals** for duets.

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/ui/app_badge.dart';
 import '../../../core/ui/app_button.dart';
 import '../../../core/ui/app_icon.dart';
 
@@ -30,43 +29,47 @@ class PermissionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isGranted = granted.value;
 
+    final colors = context.colors;
+
     return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          AppIcon(icon, color: context.colors.primary, size: 22),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Row(
-                  spacing: 8,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              AppIcon(icon, color: colors.foreground, size: 22),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    switch (isGranted) {
-                      true => AppBadge(label: 'Allowed', color: context.colors.success),
-                      false => AppBadge(label: 'Not allowed', color: context.colors.destructive),
-                      null => AppBadge(label: '…', color: context.colors.mutedForeground),
-                    },
+                    Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                    Text(description, style: TextStyle(fontSize: 13, height: 1.35, color: colors.mutedForeground)),
                   ],
                 ),
-                Text(description, style: TextStyle(fontSize: 13, height: 1.4, color: context.colors.mutedForeground)),
-                const SizedBox(height: 2),
-                if (isGranted == true)
-                  AppButton(
-                    onPressed: onManage,
-                    label: 'Manage in system settings',
-                    variant: ButtonVariant.outline,
-                    height: 32,
-                  )
-                else if (isGranted == false)
-                  AppButton(onPressed: onGrant, label: 'Allow access', height: 32),
-              ],
-            ),
+              ),
+              Text(
+                switch (isGranted) {
+                  true => 'Allowed',
+                  false => 'Not allowed',
+                  null => '…',
+                },
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: isGranted == false ? colors.destructive : colors.success,
+                ),
+              ),
+            ],
           ),
+          if (isGranted == true)
+            AppButton(onPressed: onManage, label: 'Manage in system settings', variant: ButtonVariant.raised)
+          else if (isGranted == false)
+            AppButton(onPressed: onGrant, label: 'Allow access'),
         ],
       ),
     );

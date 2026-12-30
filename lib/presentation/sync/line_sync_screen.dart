@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/ui/button_group.dart';
 import '../../domain/entities/lyric_line.dart';
 import '../../domain/entities/song.dart';
-import '../fetch/widgets/credit_line.dart';
+import '../common/credit_line.dart';
 import 'sync_controller.dart';
 import 'widgets/line_tools.dart';
 import 'widgets/lyric_card.dart';
@@ -35,12 +35,7 @@ class _LineSyncScreenState extends ConsumerState<LineSyncScreen> {
   void _scrollTo(int index) {
     final context = _cardKeys[index]?.currentContext;
     if (context == null) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.5,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
+    Scrollable.ensureVisible(context, alignment: 0.5, duration: AppMotion.standard, curve: AppMotion.easeInOut);
   }
 
   @override
@@ -63,9 +58,9 @@ class _LineSyncScreenState extends ConsumerState<LineSyncScreen> {
             SyncEditorBar(song: widget.song),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 48),
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 48),
                 child: Column(
-                  spacing: 6,
+                  spacing: 4,
                   children: [
                     for (var i = 0; i < lines.length; i++)
                       LyricCard(
@@ -82,7 +77,7 @@ class _LineSyncScreenState extends ConsumerState<LineSyncScreen> {
             ),
             SyncBottomBar(
               tools: LineTools(song: widget.song),
-              controls: const Center(child: _LineControls()),
+              controls: const _LineControls(),
             ),
           ],
         ),
@@ -99,21 +94,24 @@ class _LineControls extends ConsumerWidget {
     final atStart = ref.watch(syncProvider.select((s) => s.activeLine < 0));
     final sync = ref.read(syncProvider.notifier);
 
-    return ButtonGroup(
+    return Row(
+      spacing: 10,
       children: [
         AppButton(
           onPressed: atStart ? null : sync.previous,
           icon: AppIcons.chevronUp,
+          variant: ButtonVariant.secondary,
           height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 52),
           tooltip: 'Back one line',
         ),
-        AppButton(
-          onPressed: sync.next,
-          icon: AppIcons.chevronDown,
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 52),
-          tooltip: 'Next line starts now',
+        Expanded(
+          child: AppButton(
+            onPressed: sync.next,
+            icon: AppIcons.chevronDown,
+            label: atStart ? 'Start' : 'Next line',
+            height: 52,
+            tooltip: 'Next line starts now',
+          ),
         ),
       ],
     );
