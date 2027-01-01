@@ -28,6 +28,13 @@ class MediaChannel {
   Future<void> writeLyricsTag(String path, String lyrics) =>
       _channel.invokeMethod<void>('writeLyricsTag', {'path': path, 'lyrics': lyrics});
 
+  /// Writes the song as 16 kHz mono float samples to [out], for speech recognition. Returns the sample count and the
+  /// loudest sample.
+  Future<({int samples, double peak})> decodeForSpeech(String path, String out) async {
+    final result = await _channel.invokeMapMethod<String, Object?>('decodeForSpeech', {'path': path, 'out': out});
+    return (samples: result!['samples']! as int, peak: (result['peak']! as num).toDouble());
+  }
+
   Future<Uint8List?> artwork({required int id, required String path, required int size}) =>
       _channel.invokeMethod<Uint8List>('artwork', {'id': id, 'path': path, 'size': size});
 

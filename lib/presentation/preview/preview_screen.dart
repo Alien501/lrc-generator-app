@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,10 +5,10 @@ import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
-import '../../core/theme/app_theme.dart';
 import '../../domain/entities/lyric_line.dart';
 import '../../domain/entities/singer.dart';
 import '../../domain/entities/song.dart';
+import '../common/artwork_backdrop.dart';
 import '../common/credit_line.dart';
 import '../player/player_controller.dart';
 import '../player/widgets/music_player.dart';
@@ -24,14 +22,20 @@ final playingLineProvider = Provider.autoDispose<int>(
   (ref) => ref.watch(syncProvider).lineAt(ref.watch(playerProvider.select((p) => p.position))),
 );
 
-/// The lyrics played back the way a music player shows them, to check the sync by eye.
+/// The lyrics played back the way a music player shows them: to check the sync by eye, or to sing along.
 class PreviewScreen extends ConsumerStatefulWidget {
-  const PreviewScreen({super.key, required this.song});
+  const PreviewScreen({super.key, required this.song, this.singAlong = false});
 
   final Song song;
 
-  static Future<void> show(BuildContext context, Song song) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PreviewScreen(song: song)));
+  /// Starts playing at once and leaves out the timing tools.
+  final bool singAlong;
+
+  static Future<void> show(BuildContext context, Song song, {bool singAlong = false}) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PreviewScreen(song: song, singAlong: singAlong),
+    ),
+  );
 
   @override
   ConsumerState<PreviewScreen> createState() => _PreviewScreenState();
@@ -39,6 +43,16 @@ class PreviewScreen extends ConsumerStatefulWidget {
 
 class _PreviewScreenState extends ConsumerState<PreviewScreen> {
   final _keys = <int, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.singAlong) {
+      Future.microtask(() {
+        if (!ref.read(playerProvider).playing) ref.read(playerProvider.notifier).toggle();
+      });
+    }
+  }
 
   void _follow(int index) {
     final context = _keys[index]?.currentContext;
@@ -91,7 +105,10 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
-                          Text('Preview', style: TextStyle(fontSize: 12, color: context.colors.mutedForeground)),
+                          Text(
+                            widget.singAlong ? 'Sing along' : 'Preview',
+                            style: TextStyle(fontSize: 12, color: context.colors.mutedForeground),
+                          ),
                         ],
                       ),
                     ),
@@ -122,37 +139,19 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
                           state: i == playing ? LineState.playing : (i < playing ? LineState.past : LineState.upcoming),
                           onTap: () => _seekTo(lines[i]),
                           onLongPress: () => ShareCardScreen.show(context, widget.song, [i]),
+                          position: playerProvider.select((p) => p.position),
                         ),
                     if (credit != null) CreditLine(credit: credit, alignment: WrapAlignment.center),
                   ],
                 ),
               ),
             ),
-            const _Controls(),
+            _Controls(singAlong: widget.singAlong),
           ],
         ),
       ),
     );
-    if (artwork == null) return page;
-
-    // Over the cover, blurred and darkened, the way music players show lyrics; light text reads best there.
-    return Theme(
-      data: buildAppTheme(Brightness.dark),
-      child: Builder(
-        builder: (context) => Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: context.colors.page),
-            ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60, tileMode: TileMode.decal),
-              child: Image.memory(artwork, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
-            ),
-            ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
-            page,
-          ],
-        ),
-      ),
-    );
+    return ArtworkBackdrop(artwork: artwork, child: page);
   }
 
   /// The playing line and the one after it, or the first two lines before anything plays.
@@ -188,7 +187,9 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
 }
 
 class _Controls extends ConsumerStatefulWidget {
-  const _Controls();
+  const _Controls({required this.singAlong});
+
+  final bool singAlong;
 
   @override
   ConsumerState<_Controls> createState() => _ControlsState();
@@ -213,44 +214,45 @@ class _ControlsState extends ConsumerState<_Controls> {
       child: Column(
         spacing: 6,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('Shift all', style: TextStyle(fontSize: 13, color: colors.mutedForeground)),
-              ),
-              DecoratedBox(
-                decoration: ShapeDecoration(color: colors.secondary, shape: const StadiumBorder()),
-                child: Row(
-                  children: [
-                    AppButton(
-                      onPressed: () => _shift(-_stepMs),
-                      label: '−50',
-                      height: 36,
-                      variant: ButtonVariant.ghost,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      tooltip: '50 ms earlier',
-                    ),
-                    SizedBox(
-                      width: 72,
-                      child: Text(
-                        '${_shiftMs > 0 ? '+' : ''}$_shiftMs ms',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: AppFonts.mono),
-                      ),
-                    ),
-                    AppButton(
-                      onPressed: () => _shift(_stepMs),
-                      label: '+50',
-                      height: 36,
-                      variant: ButtonVariant.ghost,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      tooltip: '50 ms later',
-                    ),
-                  ],
+          if (!widget.singAlong)
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Shift all', style: TextStyle(fontSize: 13, color: colors.mutedForeground)),
                 ),
-              ),
-            ],
-          ),
+                DecoratedBox(
+                  decoration: ShapeDecoration(color: colors.secondary, shape: const StadiumBorder()),
+                  child: Row(
+                    children: [
+                      AppButton(
+                        onPressed: () => _shift(-_stepMs),
+                        label: '−50',
+                        height: 36,
+                        variant: ButtonVariant.ghost,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        tooltip: '50 ms earlier',
+                      ),
+                      SizedBox(
+                        width: 72,
+                        child: Text(
+                          '${_shiftMs > 0 ? '+' : ''}$_shiftMs ms',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: AppFonts.mono),
+                        ),
+                      ),
+                      AppButton(
+                        onPressed: () => _shift(_stepMs),
+                        label: '+50',
+                        height: 36,
+                        variant: ButtonVariant.ghost,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        tooltip: '50 ms later',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           const MusicPlayer(),
         ],
       ),

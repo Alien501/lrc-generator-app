@@ -8,6 +8,8 @@ environment:
 
 dependencies:
   characters: ^1.4.0
+  crypto: ^3.0.8
+  ffi: ^2.2.0
   file_picker: ^13.6.3
   flutter:
     sdk: flutter
@@ -36,6 +38,8 @@ flutter:
   assets:
     - assets/icons/
     - assets/fonts/OFL.txt
+    - native/speech/tinyasr/LICENSE
+    - native/speech/licenses/symphonia-MPL-2.0.txt
   fonts:
     - family: Geist
       fonts:

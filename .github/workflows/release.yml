@@ -45,6 +45,9 @@ jobs:
           channel: stable
           cache: true
 
+      # Rust itself comes from native/speech/rust-toolchain.toml on first use.
+      - run: cargo install cargo-ndk --locked
+
       - name: Work out the version
         run: |
           version="${VERSION#v}"

@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Size
+import `in`.alien501.lrcgen.speech.SpeechAudio
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -39,6 +40,9 @@ class MediaBridge(
 
     // Library scans can take a while on big libraries; they never hold up opening a song.
     private val scanWorker = Executors.newSingleThreadExecutor()
+
+    // Decoding a whole song takes seconds; it must not hold up the library scan or artwork.
+    private val speechWorker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
 
@@ -68,6 +72,9 @@ class MediaBridge(
             }
             "artwork" -> runInBackground(result, artworkWorker) {
                 artwork(call.argument<Number>("id")!!.toLong(), call.argument<String>("path")!!, call.argument<Int>("size")!!)
+            }
+            "decodeForSpeech" -> runInBackground(result, speechWorker) {
+                SpeechAudio.decode(call.argument<String>("path")!!, File(call.argument<String>("out")!!))
             }
             "lyricsFileStamps" -> runInBackground(result, scanWorker) {
                 call.argument<List<String>>("paths")!!.map { path -> lyricsFiles(path).maxOfOrNull { it.lastModified() } ?: 0L }

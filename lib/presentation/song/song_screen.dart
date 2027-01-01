@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
+import '../../core/ui/app_icon.dart';
 import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
 import '../common/song_artwork.dart';
 import '../common/credit_line.dart';
 import '../player/player_controller.dart';
 import '../player/widgets/music_player.dart';
+import '../preview/preview_screen.dart';
 import '../providers.dart';
 import '../sync/sync_controller.dart';
 import '../common/back_bar.dart';
@@ -71,7 +73,17 @@ class _SongScreenState extends ConsumerState<SongScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const BackBar(),
+            BackBar(
+              trailing: stored?.timing == LyricsTiming.synced
+                  ? AppButton(
+                      onPressed: () => PreviewScreen.show(context, widget.song, singAlong: true),
+                      icon: AppIcons.mic,
+                      label: 'Sing along',
+                      variant: ButtonVariant.secondary,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    )
+                  : null,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
               child: Row(

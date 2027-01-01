@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 /// Where the tint is only a disc behind the glyph, the app leaves it out: in a button it reads as a second button.
 enum AppIcons {
   arrowBack('arrow-back'),
+  autoSync('auto-sync'),
   check('check'),
   chevronDown('chevron-down'),
   chevronLeft('chevron-left'),

@@ -1,0 +1,6 @@
+# TinyASR's 32-bit ARM kernels are NEON assembly. Rust's armv7 Android target leaves NEON off; Android's own toolchain
+# has turned it on for armeabi-v7a since NDK r21, so every phone that runs the app has it.
+# Rust calls this flag unstable on 32-bit ARM and plans to refuse it (rust-lang/rust#162235). When moving the pinned
+# toolchain past that, build armeabi-v7a for the thumbv7neon-linux-androideabi target instead.
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]

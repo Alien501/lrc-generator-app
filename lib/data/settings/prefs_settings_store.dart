@@ -26,6 +26,7 @@ class PrefsSettingsStore implements SettingsStore {
         showArtwork: await _prefs.getBool('card.showArtwork') ?? defaults.shareCard.showArtwork,
         showDetails: await _prefs.getBool('card.showDetails') ?? defaults.shareCard.showDetails,
       ),
+      lockScreenLyrics: await _prefs.getBool('lockScreenLyrics') ?? defaults.lockScreenLyrics,
     );
   }
 
@@ -39,5 +40,6 @@ class PrefsSettingsStore implements SettingsStore {
     await _prefs.setString('card.shape', settings.shareCard.shape.name);
     await _prefs.setBool('card.showArtwork', settings.shareCard.showArtwork);
     await _prefs.setBool('card.showDetails', settings.shareCard.showDetails);
+    await _prefs.setBool('lockScreenLyrics', settings.lockScreenLyrics);
   }
 }

@@ -208,4 +208,14 @@ void main() {
     expect(s.current!.words.first.time, 0);
     expect(s.current!.words.first.end, 0);
   });
+
+  test("auto-sync's times go on the lines, a line without one keeps its own, and syncing goes on from the first", () {
+    final session = SyncSession.fromText('one\ntwo\nthree').next(3).next(5);
+
+    final timed = session.withLineTimes([1.5, null, 4]);
+
+    expect([for (final l in timed.lines.take(3)) l.time], [1.5, 5, 4]);
+    expect(timed.lines.take(3).map((l) => l.text), ['one', 'two', 'three']);
+    expect(timed.activeLine, 0);
+  });
 }

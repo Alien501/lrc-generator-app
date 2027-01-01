@@ -16,6 +16,10 @@ Why: borders on every box read as clutter; one fill per level is enough to group
 Why: grey on grey disappears.
 <!-- 2026-12-30: "couldn't distinguish b/w background and foreground, item with button" -->
 
+**Lyrics to watch sit on the song's cover.** Preview, sing along and lyrics for other players show the cover blurred and darkened behind white lyrics; with no cover, the plain page. The line being sung is full white, the rest faded.
+Web: `KaraokePreview` on `/sing`. App: `ArtworkBackdrop`.
+<!-- 2026-12-31: Phase 1, "apple music like lyric preview" -->
+
 **Corners come from the tokens.** Buttons and fields 10–11 px, groups 14 px, rows 16–20 px, pills fully round, badges 6 px. Screens never override a component's corners. **[checked]**
 Web: `rounded-lg`, `-xl`, `-2xl`, `-full`. App: `AppRadius.xs/sm/md/lg/pill`.
 <!-- 2026-12-29: "some places aren't following the design system radius" -->

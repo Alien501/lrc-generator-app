@@ -8,6 +8,7 @@ import '../data/android/device_lyrics_store.dart';
 import '../data/android/intent_incoming_audio.dart';
 import '../data/android/media_artwork.dart';
 import '../data/android/media_channel.dart';
+import '../data/android/android_now_playing.dart';
 import '../data/android/media_store_song_library.dart';
 import '../data/android/storage_access.dart';
 import '../data/android/window_screen_awake.dart';
@@ -21,6 +22,8 @@ import '../data/remote/remote_json.dart';
 import '../data/remote/unison_search.dart';
 import '../data/remote/website_update_feed.dart';
 import '../data/settings/prefs_settings_store.dart';
+import '../data/speech/file_speech_model_store.dart';
+import '../data/speech/tinyasr_recognizer.dart';
 import '../data/platform/share_plus_image_share.dart';
 import '../domain/entities/lyrics_status.dart';
 import '../domain/entities/song.dart';
@@ -34,9 +37,12 @@ import '../domain/repositories/library_cache.dart';
 import '../domain/repositories/lyrics_search.dart';
 import '../domain/repositories/lyrics_status_scanner.dart';
 import '../domain/repositories/lyrics_store.dart';
+import '../domain/repositories/now_playing_source.dart';
 import '../domain/repositories/screen_awake.dart';
 import '../domain/repositories/settings_store.dart';
 import '../domain/repositories/song_library.dart';
+import '../domain/repositories/speech_model_store.dart';
+import '../domain/repositories/speech_recognizer.dart';
 import '../domain/repositories/storage_permission.dart';
 import '../domain/repositories/update_feed.dart';
 
@@ -69,6 +75,18 @@ final draftStoreProvider = Provider<DraftStore>((ref) => FileDraftStore());
 final imageShareProvider = Provider<ImageShare>((ref) => SharePlusImageShare());
 
 final settingsStoreProvider = Provider<SettingsStore>((ref) => PrefsSettingsStore());
+
+final _androidNowPlayingProvider = Provider((ref) => AndroidNowPlaying());
+
+final nowPlayingSourceProvider = Provider<NowPlayingSource>((ref) => ref.watch(_androidNowPlayingProvider));
+
+final lyricGlancesProvider = Provider<LyricGlances>((ref) => ref.watch(_androidNowPlayingProvider));
+
+final speechModelStoreProvider = Provider<SpeechModelStore>((ref) => FileSpeechModelStore());
+
+final speechRecognizerProvider = Provider<SpeechRecognizer>(
+  (ref) => TinyAsrRecognizer(ref.watch(_mediaChannelProvider)),
+);
 
 final lyricsSearchesProvider = Provider<List<LyricsSearch>>((ref) {
   final client = http.Client();

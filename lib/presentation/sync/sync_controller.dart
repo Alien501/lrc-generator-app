@@ -163,6 +163,9 @@ class SyncController extends Notifier<SyncSession> {
 
   void clear() => _replaceAll(const SyncSession());
 
+  /// Lyrics auto-sync wrote from the song, already timed; undo takes them away again.
+  void useDraft(List<LyricLine> lines) => _edit(SyncSession(lines: lines, loadedSynced: true));
+
   /// Lyrics fetched online replace the current ones, keeping their timing, singers and credit.
   void useFetched(FetchedLyrics fetched) => _replaceAll(SyncSession.fromText(fetched.content, credit: fetched.credit));
 
@@ -241,6 +244,12 @@ class SyncController extends Notifier<SyncSession> {
   void joinWord(int index) => _edit(state.join(index));
 
   void shiftAll(double delta) => _edit(state.shiftAll(delta));
+
+  /// Auto-sync's times, as one step that undo takes back.
+  void useLineTimes(List<double?> times) => _edit(state.withLineTimes(times));
+
+  /// The song being synced, for auto-sync to listen to.
+  Song? get song => _song;
 
   // Singers and background vocals
 

@@ -7,11 +7,14 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
 import '../../core/ui/app_icon.dart';
+import '../../core/ui/search_field.dart';
 import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
 import '../batch/widgets/batch_banner.dart';
 import '../batch/widgets/start_batch_sheet.dart';
 import '../providers.dart';
+import '../now_playing/now_playing_screen.dart';
+import '../now_playing/widgets/now_playing_bar.dart';
 import '../settings/settings_screen.dart';
 import '../song/song_screen.dart';
 import 'library_controller.dart';
@@ -29,6 +32,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   late final AppLifecycleListener _lifecycle;
   late final StreamSubscription<Song> _incoming;
+  late final StreamSubscription<void> _openNowPlaying;
 
   /// Picked songs, by path; null when not picking.
   Set<String>? _selected;
@@ -38,12 +42,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => ref.read(libraryProvider.notifier).recheckAccess());
     _incoming = ref.read(incomingAudioProvider).songs.listen(_openIncoming);
+    _openNowPlaying = ref.read(nowPlayingSourceProvider).openRequests.listen((_) {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      NowPlayingScreen.show(context);
+    });
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _incoming.cancel();
+    _openNowPlaying.cancel();
     super.dispose();
   }
 
@@ -193,7 +203,10 @@ class _Library extends ConsumerWidget {
             duration: AppMotion.standard,
             transitionBuilder: (child, animation) => AppMotion.fadeRise(context, child, animation),
             child: selected == null
-                ? const SafeArea(top: false, child: BatchBanner())
+                ? const SafeArea(
+                    top: false,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [NowPlayingBar(), BatchBanner()]),
+                  )
                 : _SelectionBar(
                     songs: [
                       for (final s in library.all)
@@ -260,6 +273,11 @@ class _Header extends StatelessWidget {
             tooltip: 'Find lyrics for many songs',
           ),
           AppButton.icon(onPressed: onPick, icon: AppIcons.folder, tooltip: 'Open a song from files'),
+          AppButton.icon(
+            onPressed: () => NowPlayingScreen.show(context),
+            icon: AppIcons.musicNote,
+            tooltip: 'Lyrics for what is playing',
+          ),
           AppButton.icon(
             onPressed: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
@@ -330,18 +348,7 @@ class _SearchField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: TextField(
-        onChanged: ref.read(songSearchProvider.notifier).set,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'Search songs, artists, albums',
-          prefixIcon: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: AppIcon(AppIcons.search, color: context.colors.mutedForeground, size: 18),
-          ),
-          prefixIconConstraints: const BoxConstraints(),
-        ),
-      ),
+      child: SearchField(hint: 'Search songs, artists, albums', onChanged: ref.read(songSearchProvider.notifier).set),
     );
   }
 }

@@ -1,0 +1,22 @@
+[package]
+name = "speech"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "TinyASR and a song decoder built as one shared library for the app; Dart calls its C functions directly."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# A copy of one commit (see tinyasr/SOURCE.md): model files are checked against the version that reads them.
+tinyasr = { path = "tinyasr", default-features = false, features = ["std", "c-api"] }
+# Decodes songs without Android's MediaCodec, whose per-frame calls took most of a minute per song (MPL-2.0).
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "wav", "pcm", "ogg", "vorbis", "alac", "opt-simd-neon"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
