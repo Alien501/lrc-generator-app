@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_motion.dart';
 import '../../core/ui/app_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
@@ -14,7 +16,9 @@ import '../player/player_controller.dart';
 import '../player/widgets/music_player.dart';
 import '../providers.dart';
 import '../share/share_card_screen.dart';
+import '../video/video_screen.dart';
 import '../sync/sync_controller.dart';
+import 'widgets/lyric_ripple.dart';
 import 'widgets/preview_line.dart';
 
 /// The line playing now. Recomputed as the song plays, but only changes when the line does.
@@ -43,6 +47,13 @@ class PreviewScreen extends ConsumerStatefulWidget {
 
 class _PreviewScreenState extends ConsumerState<PreviewScreen> {
   final _keys = <int, GlobalKey>{};
+  final _scroll = ScrollController();
+  Ripple? _ripple;
+
+  /// Scrolling by hand pauses following and sharpens every line, so lines ahead can be read; following comes back a
+  /// little after the last touch.
+  bool _reading = false;
+  Timer? _resume;
 
   @override
   void initState() {
@@ -54,15 +65,41 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _resume?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Puts the sung line a third of the way down. The list jumps there and each line then eases in on its own spring,
+  /// a little after the one above it.
   void _follow(int index) {
-    final context = _keys[index]?.currentContext;
-    if (context == null) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.35,
-      duration: const Duration(milliseconds: 450),
-      curve: AppMotion.easeInOut,
-    );
+    final box = _keys[index]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !_scroll.hasClients || _reading) return;
+    final position = _scroll.position;
+    final target = RenderAbstractViewport.of(box)
+        .getOffsetToReveal(box, 0.35)
+        .offset
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    final shift = target - position.pixels;
+    if (shift.abs() < 1) return;
+    _scroll.jumpTo(target);
+    setState(() => _ripple = Ripple(shift, index));
+  }
+
+  bool _onScroll(ScrollNotification note) {
+    if (note is ScrollStartNotification && note.dragDetails != null) {
+      _resume?.cancel();
+      setState(() => _reading = true);
+    } else if (note is ScrollEndNotification && _reading) {
+      _resume = Timer(const Duration(seconds: 3), () {
+        if (!mounted) return;
+        setState(() => _reading = false);
+        _follow(ref.read(playingLineProvider));
+      });
+    }
+    return false;
   }
 
   @override
@@ -113,6 +150,11 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
                       ),
                     ),
                     AppButton.icon(
+                      tooltip: 'Make a lyric video',
+                      onPressed: () => VideoScreen.show(context, widget.song, playing),
+                      icon: AppIcons.video,
+                    ),
+                    AppButton.icon(
                       tooltip: 'Share lyrics',
                       onPressed: () => ShareCardScreen.show(context, widget.song, _shareStart(lines, playing)),
                       icon: AppIcons.share,
@@ -122,27 +164,39 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 240),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 18,
-                  children: [
-                    for (var i = 0; i < lines.length; i++)
-                      if (!lines[i].isBlank)
-                        PreviewLine(
-                          key: _keys.putIfAbsent(i, GlobalKey.new),
-                          line: lines[i],
-                          singer: _singerOf(lines[i], singers),
-                          showSinger: lines[i].singer != null && lines[i].singer != _previousSinger(lines, i),
-                          alignEnd: _isSecondVoice(lines[i], singers),
-                          state: i == playing ? LineState.playing : (i < playing ? LineState.past : LineState.upcoming),
-                          onTap: () => _seekTo(lines[i]),
-                          onLongPress: () => ShareCardScreen.show(context, widget.song, [i]),
-                          position: playerProvider.select((p) => p.position),
-                        ),
-                    if (credit != null) CreditLine(credit: credit, alignment: WrapAlignment.center),
-                  ],
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 240),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 18,
+                    children: [
+                      for (var i = 0; i < lines.length; i++)
+                        if (!lines[i].isBlank)
+                          LyricRipple(
+                            key: _keys.putIfAbsent(i, GlobalKey.new),
+                            index: i,
+                            ripple: _ripple,
+                            distance: playing < 0 ? 1 : (i - playing).abs(),
+                            sharp: _reading,
+                            child: PreviewLine(
+                              line: lines[i],
+                              singer: _singerOf(lines[i], singers),
+                              showSinger: lines[i].singer != null && lines[i].singer != _previousSinger(lines, i),
+                              alignEnd: _isSecondVoice(lines[i], singers),
+                              state: i == playing
+                                  ? LineState.playing
+                                  : (i < playing ? LineState.past : LineState.upcoming),
+                              onTap: () => _seekTo(lines[i]),
+                              onLongPress: () => ShareCardScreen.show(context, widget.song, [i]),
+                              position: playerProvider.select((p) => p.position),
+                            ),
+                          ),
+                      if (credit != null) CreditLine(credit: credit, alignment: WrapAlignment.center),
+                    ],
+                  ),
                 ),
               ),
             ),

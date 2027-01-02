@@ -248,6 +248,8 @@ class SyncController extends Notifier<SyncSession> {
   /// Auto-sync's times, as one step that undo takes back.
   void useLineTimes(List<double?> times) => _edit(state.withLineTimes(times));
 
+  void useWordTimes(List<List<(double, double)>?> times) => _edit(state.withWordTimes(times));
+
   /// The song being synced, for auto-sync to listen to.
   Song? get song => _song;
 

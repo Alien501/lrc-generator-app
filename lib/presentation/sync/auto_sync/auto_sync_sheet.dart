@@ -8,6 +8,7 @@ import '../../../core/ui/app_button.dart';
 import '../../../core/ui/app_card.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../core/ui/list_row.dart';
+import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/speech/speech_catalog.dart';
 import '../../settings/speech_models/speech_models_controller.dart';
 import '../sync_controller.dart';
@@ -38,6 +39,7 @@ class _AutoSyncSheetState extends ConsumerState<AutoSyncSheet> {
 
   /// Decided when it opens: once lyrics are written the song has text, but this is still the sheet that wrote them.
   late final bool _writing = !ref.read(syncProvider).hasText;
+  late final bool _byWord = ref.read(syncProvider).mode == SyncMode.word;
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +52,14 @@ class _AutoSyncSheetState extends ConsumerState<AutoSyncSheet> {
         installedLanguages(installed).firstOrNull ??
         speechLanguages(installed).first;
 
+    final reduced = AppMotion.reduced(context);
+
     return SafeArea(
-      child: Padding(
+      // Scrolls when the largest text sizes make it taller than the screen.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: AnimatedSize(
-          duration: AppMotion.standard,
+          duration: reduced ? Duration.zero : AppMotion.standard,
           curve: AppMotion.easeInOut,
           alignment: Alignment.topCenter,
           child: Column(
@@ -66,39 +71,58 @@ class _AutoSyncSheetState extends ConsumerState<AutoSyncSheet> {
                 _writing ? 'Write lyrics' : 'Auto-sync',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
               ),
-              ...switch (state) {
-                AutoSyncReady() => _ready(models, language),
-                AutoSyncListening(:final progress) => _listening(progress),
-                AutoSyncDone(:final heard, :final lines) => _result(
-                  heard == lines
-                      ? 'All $lines lines are timed from what it heard.'
-                      : '$heard of $lines lines are timed from what it heard; the rest are placed between them.',
-                  'Play it back and fix any line that is off: tap Next line as it starts, or nudge its time.',
-                  'Check the times',
+              // A new step fades in while the sheet resizes to it, instead of appearing at full strength mid-resize.
+              AnimatedSwitcher(
+                duration: AppMotion.quick,
+                switchInCurve: AppMotion.easeOut,
+                switchOutCurve: AppMotion.easeOut,
+                layoutBuilder: (current, previous) =>
+                    Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                child: Column(
+                  key: ValueKey(state.runtimeType),
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: switch (state) {
+                    AutoSyncReady() => _ready(models, language),
+                    AutoSyncListening(:final progress) => _listening(progress),
+                    AutoSyncDone(:final heard, :final lines) => _result(
+                      switch ((heard, lines)) {
+                        (1, 1) => 'It timed the line from what it heard.',
+                        _ when heard == lines => 'It timed all $lines lines from what it heard.',
+                        _ => 'It timed $heard of $lines lines from what it heard, and placed the rest between them.',
+                      },
+                      _byWord
+                          ? 'Play it back and fix any word that is off: tap it to change its time.'
+                          : 'Play it back and fix any line that is off: tap Next line as it starts, or nudge its time.',
+                      'Check the times',
+                    ),
+                    AutoSyncWrote(:final lines) => _result(
+                      'It wrote ${_count(lines, 'line')} from what it heard, already timed.',
+                      'On the sync screen, double-tap a line to fix its words; its time stays. Then play it back to '
+                          'check the times.',
+                      'Fix the lines',
+                      then: widget.onWrote,
+                    ),
+                    AutoSyncHeardTooLittle(:final result) => [
+                      ..._result(
+                        'It made out the words of only ${_percent(result.confidence)} of the lines.',
+                        'So nothing was changed: most times would be guesses. Busy mixes and quiet vocals are the usual '
+                            'reason.${result.heard.isEmpty ? '' : ' You can still keep the ${_count(result.heard.length, 'line')} it heard and fix the rest.'}',
+                        'Sync by hand',
+                      ),
+                      if (result.heard.isNotEmpty)
+                        AppButton(
+                          onPressed: ref.read(autoSyncProvider.notifier).useAnyway,
+                          label: 'Keep its times anyway',
+                          variant: ButtonVariant.ghost,
+                          height: 44,
+                        ),
+                    ],
+                    AutoSyncFailed(:final message) => _result(message, null, 'Close'),
+                  },
                 ),
-                AutoSyncWrote(:final lines) => _result(
-                  'It wrote $lines lines from what it heard, already timed.',
-                  'On the sync screen, double-tap a line to fix its words; its time stays. Then play it back to '
-                      'check the times.',
-                  'Fix the lines',
-                  then: widget.onWrote,
-                ),
-                AutoSyncHeardTooLittle(:final result) => [
-                  ..._result(
-                    'It made out the words of only ${(result.confidence * 100).round()}% of the lines.',
-                    'So nothing was changed: most times would be guesses. Busy mixes and quiet vocals are the usual '
-                        'reason. You can still keep the ${result.heard.length} lines it heard and fix the rest.',
-                    'Sync by hand',
-                  ),
-                  AppButton(
-                    onPressed: ref.read(autoSyncProvider.notifier).useAnyway,
-                    label: 'Keep its times anyway',
-                    variant: ButtonVariant.ghost,
-                    height: 44,
-                  ),
-                ],
-                AutoSyncFailed(:final message) => _result(message, null, 'Close'),
-              },
+              ),
             ],
           ),
         ),
@@ -122,7 +146,8 @@ class _AutoSyncSheetState extends ConsumerState<AutoSyncSheet> {
             ? _writing
                   ? 'Listens to the song and writes down what it hears, already timed, as a first draft. You fix '
                         'the words.'
-                  : 'Listens to the song and times every line, as a first draft. You check it and fix what is off.'
+                  : 'Listens to the song and times every ${_byWord ? 'word' : 'line'}, as a first draft. You check it and '
+                        'fix what is off.'
             : 'Auto-sync listens with a speech model that runs on your phone. Each language downloads once, and '
                   'you can delete it in Settings.',
       ),
@@ -207,6 +232,12 @@ class _AutoSyncSheetState extends ConsumerState<AutoSyncSheet> {
     ),
   ];
 }
+
+/// "1 line", "3 lines".
+String _count(int n, String noun) => '$n ${n == 1 ? noun : '${noun}s'}';
+
+/// A share as a whole percentage, but never "0%" for something it did hear.
+String _percent(double share) => share > 0 && share < 0.005 ? 'under 1%' : '${(share * 100).round()}%';
 
 class _Text extends StatelessWidget {
   const _Text(this.text);

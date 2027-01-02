@@ -47,6 +47,7 @@ enum AppIcons {
   telegram('telegram'),
   timer('timer'),
   undo('undo'),
+  video('video'),
   warning('warning');
 
   const AppIcons(this.file);

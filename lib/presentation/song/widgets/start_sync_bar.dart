@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/segmented.dart';
 import '../../../core/ui/app_button.dart';
+import '../../../core/ui/app_icon.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/entities/song.dart';
+import '../../preview/preview_screen.dart';
 import '../../sync/line_sync_screen.dart';
 import '../../sync/sync_controller.dart';
 import '../../sync/word_sync_screen.dart';
 
-/// Line by line or word by word, then one button to start. Lyrics that already have word timing
+/// Line by line or word by word, then one button to start, with sing along beside it once the lyrics are timed. Lyrics that already have word timing
 /// start on word by word.
 class StartSyncBar extends ConsumerStatefulWidget {
   const StartSyncBar({super.key, required this.song});
@@ -26,6 +28,7 @@ class _StartSyncBarState extends ConsumerState<StartSyncBar> {
   @override
   Widget build(BuildContext context) {
     final hasText = ref.watch(syncProvider.select((s) => s.hasText));
+    final synced = ref.watch(syncProvider.select((s) => s.lines.any((l) => l.time != null)));
     final detected = ref.watch(syncProvider.select((s) => s.loadedSynced ? s.mode : null));
     final mode = _chosen ?? detected ?? SyncMode.line;
 
@@ -52,7 +55,23 @@ class _StartSyncBarState extends ConsumerState<StartSyncBar> {
               height: 46,
               expand: true,
             ),
-            AppButton(onPressed: hasText ? start : null, label: 'Start syncing', height: 50),
+            Row(
+              spacing: 8,
+              children: [
+                if (synced)
+                  AppButton(
+                    onPressed: () => PreviewScreen.show(context, widget.song, singAlong: true),
+                    icon: AppIcons.mic,
+                    label: 'Sing along',
+                    variant: ButtonVariant.secondary,
+                    height: 50,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                  ),
+                Expanded(
+                  child: AppButton(onPressed: hasText ? start : null, label: 'Start syncing', height: 50),
+                ),
+              ],
+            ),
           ],
         ),
       ),

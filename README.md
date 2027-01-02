@@ -21,6 +21,7 @@ Synced lyrics for the songs on your phone. See which songs have lyrics, download
 - **Singers and background vocals** for duets.
 - **Tap timing** measures your reaction time and corrects every stamp.
 - **Sing along** to any song with synced lyrics, and lyrics cards to share.
+- **Lyric videos**: the song, its cover and the lyrics as they're sung, vertical for Reels, Shorts and Status or landscape for YouTube, as a sing-along list or one big line at a time. 15, 30 or 60 seconds from any line, or the full song. Made on the phone, ready to share.
 - **Auto-sync**: listens to the song on your phone and times every line, as a first draft to check. For a song with no lyrics anywhere, it writes them from what it hears, already timed. Best on English songs with clear vocals. Pick from over sixty languages right from the sync screen; each downloads once and can be deleted to free space.
 
 ## Formats

@@ -15,10 +15,7 @@ List<HeardWord> sung(String text, {required double from, double gap = 0.05}) {
 
 void main() {
   test('a pause starts a new line, timed from its first word', () {
-    final lines = draftLyrics([
-      ...sung('I walked along the road', from: 10),
-      ...sung('thinking of you', from: 13),
-    ]);
+    final lines = draftLyrics([...sung('I walked along the road', from: 10), ...sung('thinking of you', from: 13)]);
 
     expect(lines.map((l) => l.text), ['I walked along the road', 'thinking of you']);
     expect(lines.first.time, closeTo(10 - speechLateness, 1e-9));

@@ -7,6 +7,7 @@ import '../data/android/android_lyrics_status_scanner.dart';
 import '../data/android/device_lyrics_store.dart';
 import '../data/android/intent_incoming_audio.dart';
 import '../data/android/media_artwork.dart';
+import '../data/video/android_video_maker.dart';
 import '../data/android/media_channel.dart';
 import '../data/android/android_now_playing.dart';
 import '../data/android/media_store_song_library.dart';
@@ -28,6 +29,7 @@ import '../data/platform/share_plus_image_share.dart';
 import '../domain/entities/lyrics_status.dart';
 import '../domain/entities/song.dart';
 import '../domain/repositories/artwork_source.dart';
+import '../domain/repositories/video_maker.dart';
 import '../domain/repositories/audio_file_picker.dart';
 import '../domain/repositories/audio_player.dart';
 import '../domain/repositories/draft_store.dart';
@@ -73,6 +75,8 @@ final audioFilePickerProvider = Provider<AudioFilePicker>((ref) => FilePickerAud
 final draftStoreProvider = Provider<DraftStore>((ref) => FileDraftStore());
 
 final imageShareProvider = Provider<ImageShare>((ref) => SharePlusImageShare());
+
+final videoMakerProvider = Provider<VideoMaker>((ref) => AndroidVideoMaker(ref.watch(_mediaChannelProvider)));
 
 final settingsStoreProvider = Provider<SettingsStore>((ref) => PrefsSettingsStore());
 

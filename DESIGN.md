@@ -20,6 +20,10 @@ Why: grey on grey disappears.
 Web: `KaraokePreview` on `/sing`. App: `ArtworkBackdrop`.
 <!-- 2026-12-31: Phase 1, "apple music like lyric preview" -->
 
+**Watched lyrics move as a wave.** When the sung line changes, each line eases into place on its own no-bounce spring, a little after the one above it (35 ms apart, 8 lines deep), and lines blur with their distance from the sung one. Scrolling by hand pauses following for 3 s and sharpens every line. Reduced motion: the list jumps, with no wave. Lyric videos draw the same look.
+Web: `follow` in `KaraokePreview`. App: `LyricRipple`.
+<!-- 2027-01-02: "make the Lyrics Preview screen more smooth as in Apple Music" -->
+
 **Corners come from the tokens.** Buttons and fields 10–11 px, groups 14 px, rows 16–20 px, pills fully round, badges 6 px. Screens never override a component's corners. **[checked]**
 Web: `rounded-lg`, `-xl`, `-2xl`, `-full`. App: `AppRadius.xs/sm/md/lg/pill`.
 <!-- 2026-12-29: "some places aren't following the design system radius" -->

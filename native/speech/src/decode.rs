@@ -86,6 +86,68 @@ pub fn decode_for_speech(path: &Path, out: &Path) -> Result<Decoded, Failure> {
     Ok(Decoded { samples, peak })
 }
 
+/// The part of a song from `start` to `end` seconds at full quality, for a lyric video: 16-bit samples, at most two
+/// channels interleaved, at the song's own rate. Returns the rate and the channel count.
+pub fn decode_part(path: &Path, start: f64, end: f64, out: &Path) -> Result<(u32, u32), Failure> {
+    let file = File::open(path).map_err(|e| Failure::Failed(e.to_string()))?;
+    let stream = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
+    let mut hint = Hint::new();
+    if let Some(extension) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(extension);
+    }
+    let mut format = symphonia::default::get_probe()
+        .probe(&hint, stream, FormatOptions::default(), MetadataOptions::default())
+        .map_err(|_| Failure::Unsupported)?;
+    let track = format.default_track(TrackType::Audio).ok_or(Failure::Unsupported)?;
+    let Some(CodecParameters::Audio(params)) = track.codec_params.clone() else { return Err(Failure::Unsupported) };
+    let track_id = track.id;
+    let mut decoder = symphonia::default::get_codecs()
+        .make_audio_decoder(&params, &AudioDecoderOptions::default())
+        .map_err(|_| Failure::Unsupported)?;
+
+    let mut sink = BufWriter::with_capacity(1 << 16, File::create(out).map_err(|e| Failure::Failed(e.to_string()))?);
+    let mut interleaved = Vec::<f32>::new();
+    let mut shape: Option<(u32, u32)> = None;
+    // Counted in frames of the song's own rate, from its first sample.
+    let mut position = 0u64;
+    loop {
+        let packet = match format.next_packet() {
+            Ok(Some(packet)) => packet,
+            Ok(None) => break,
+            Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(e) => return Err(Failure::Failed(e.to_string())),
+        };
+        if packet.track_id != track_id {
+            continue;
+        }
+        let audio = match decoder.decode(&packet) {
+            Ok(audio) => audio,
+            Err(Error::DecodeError(_)) => continue,
+            Err(e) => return Err(Failure::Failed(e.to_string())),
+        };
+        let source_channels = audio.spec().channels().count().max(1);
+        let rate = audio.spec().rate();
+        let channels = source_channels.min(2);
+        let (rate, channels) = *shape.get_or_insert((rate, channels as u32));
+        let (from, to) = ((start * rate as f64) as u64, (end * rate as f64) as u64);
+        audio.copy_to_vec_interleaved(&mut interleaved);
+        for frame in interleaved.chunks_exact(source_channels) {
+            if position >= from && position < to {
+                for &sample in &frame[..channels as usize] {
+                    let value = (sample.clamp(-1.0, 1.0) * i16::MAX as f32) as i16;
+                    sink.write_all(&value.to_le_bytes()).map_err(|e| Failure::Failed(e.to_string()))?;
+                }
+            }
+            position += 1;
+        }
+        if position >= to {
+            break;
+        }
+    }
+    sink.flush().map_err(|e| Failure::Failed(e.to_string()))?;
+    shape.ok_or(Failure::Unsupported)
+}
+
 /// Down to 16 kHz by averaging the source samples each output sample covers, which also keeps out aliasing.
 #[derive(Default)]
 struct Resampler {
@@ -168,14 +230,60 @@ pub unsafe extern "C" fn speech_decode(
         }
         Err(Failure::Unsupported) => 1,
         Err(Failure::Failed(reason)) => {
-            let bytes = reason.as_bytes();
-            let n = bytes.len().min(error_len.saturating_sub(1));
-            // SAFETY: error holds error_len bytes, and n + 1 <= error_len.
-            unsafe {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), error as *mut u8, n);
-                *error.add(n) = 0;
-            }
+            // SAFETY: as the caller promises.
+            unsafe { write_error(&reason, error, error_len) };
             2
         }
+    }
+}
+
+/// `decode_part` for the app: writes the part to `out` and stores its rate and channels. Returns as `speech_decode`.
+///
+/// # Safety
+/// `path` and `out` are NUL-terminated; `rate` and `channels` point to writable values; `error` holds `error_len`
+/// bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn speech_decode_part(
+    path: *const c_char,
+    start: f64,
+    end: f64,
+    out: *const c_char,
+    rate: *mut u32,
+    channels: *mut u32,
+    error: *mut c_char,
+    error_len: usize,
+) -> i32 {
+    // SAFETY: as the caller promises.
+    let (path, out) = unsafe { (CStr::from_ptr(path), CStr::from_ptr(out)) };
+    let (Ok(path), Ok(out)) = (path.to_str(), out.to_str()) else { return 1 };
+    match decode_part(Path::new(path), start, end, Path::new(out)) {
+        Ok((r, c)) => {
+            // SAFETY: as the caller promises.
+            unsafe {
+                *rate = r;
+                *channels = c;
+            }
+            0
+        }
+        Err(Failure::Unsupported) => 1,
+        Err(Failure::Failed(reason)) => {
+            // SAFETY: as in speech_decode.
+            unsafe { write_error(&reason, error, error_len) };
+            2
+        }
+    }
+}
+
+/// Copies `reason` into `error` (`error_len` bytes), cut short and NUL-terminated.
+///
+/// # Safety
+/// `error` holds `error_len` bytes.
+unsafe fn write_error(reason: &str, error: *mut c_char, error_len: usize) {
+    let bytes = reason.as_bytes();
+    let n = bytes.len().min(error_len.saturating_sub(1));
+    // SAFETY: error holds error_len bytes, and n + 1 <= error_len.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), error as *mut u8, n);
+        *error.add(n) = 0;
     }
 }

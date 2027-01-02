@@ -218,4 +218,18 @@ void main() {
     expect(timed.lines.take(3).map((l) => l.text), ['one', 'two', 'three']);
     expect(timed.activeLine, 0);
   });
+
+  test("auto-sync's word times go on each word, and the line starts with its first", () {
+    final session = plain('hello there\nagain').withMode(SyncMode.word);
+
+    final timed = session.withWordTimes([
+      [(1.0, 1.4), (1.4, 2.0)],
+      null,
+    ]);
+
+    final first = timed.lines.first;
+    expect([for (final w in first.words) (w.time, w.end)], [(1.0, 1.4), (1.4, 2.0)]);
+    expect(first.time, 1.0);
+    expect(timed.lines[1].words.first.time, isNull, reason: 'a line without times keeps its own');
+  });
 }

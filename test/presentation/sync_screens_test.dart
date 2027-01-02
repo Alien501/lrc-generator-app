@@ -185,16 +185,16 @@ void main() {
 
     // The tools share one row where there is room (test letters are extra wide), and wrap where there is not.
     double heightOf(String tool) => tester.getCenter(find.text(tool)).dy;
-    tester.view.physicalSize = const Size(520, 640);
+    tester.view.physicalSize = const Size(600, 640);
     await tester.pumpAndSettle();
-    expect({heightOf('Singer'), heightOf('Edit line'), heightOf('Preview')}, hasLength(1));
+    expect({heightOf('Singer'), heightOf('Auto-sync'), heightOf('Edit'), heightOf('Preview')}, hasLength(1));
     tester.view.physicalSize = const Size(320, 640);
     container.read(syncProvider.notifier)
       ..tagSinger(0, 'v1')
       ..renameSinger('v1', 'A Singer With Quite A Long Name');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Edit line'));
+    await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();

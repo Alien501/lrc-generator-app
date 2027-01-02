@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/auto_sync/line_aligner.dart';
 import '../../../domain/auto_sync/lyrics_draft.dart';
+import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/repositories/speech_recognizer.dart';
 import '../../../domain/speech/speech_catalog.dart';
 import '../../providers.dart';
@@ -72,7 +73,9 @@ class AutoSyncController extends Notifier<AutoSync> {
   Future<void> start(SpeechLanguage language) async {
     final song = ref.read(syncProvider.notifier).song;
     final session = ref.read(syncProvider);
-    final lines = [for (final line in session.lines) line.text];
+    final lines = [
+      for (final line in session.lines) [for (final word in line.words) word.text],
+    ];
     final store = ref.read(speechModelStoreProvider);
     final model = await store.pathOf(language.model);
     final voiceDetection = await store.pathOf(speechModels.firstWhere((m) => m.voiceDetection));
@@ -110,7 +113,7 @@ class AutoSyncController extends Notifier<AutoSync> {
     state = const AutoSyncReady();
   }
 
-  Future<void> _time(List<String> lines, List<HeardWord> words) async {
+  Future<void> _time(List<List<String>> lines, List<HeardWord> words) async {
     final result = await Isolate.run(_aligning(lines, words));
     if (!ref.mounted) return;
     if (result.confidence < enoughHeard) {
@@ -136,12 +139,18 @@ class AutoSyncController extends Notifier<AutoSync> {
     if (state case AutoSyncHeardTooLittle(:final result)) _use(result);
   }
 
+  /// Word times when syncing word by word, line times otherwise.
   void _use(LineTimes result) {
-    ref.read(syncProvider.notifier).useLineTimes(result.times);
+    final sync = ref.read(syncProvider.notifier);
+    if (ref.read(syncProvider).mode == SyncMode.word) {
+      sync.useWordTimes(result.words);
+    } else {
+      sync.useLineTimes(result.times);
+    }
     state = AutoSyncDone(heard: result.heard.length, lines: result.times.where((t) => t != null).length);
   }
 }
 
 /// [alignLines] as a task for another isolate, made out here so the closure carries nothing the controller holds.
-LineTimes Function() _aligning(List<String> lines, List<HeardWord> words) =>
+LineTimes Function() _aligning(List<List<String>> lines, List<HeardWord> words) =>
     () => alignLines(lines, words);

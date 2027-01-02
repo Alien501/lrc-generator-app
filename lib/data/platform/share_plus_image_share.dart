@@ -14,4 +14,8 @@ class SharePlusImageShare implements ImageShare {
     await file.writeAsBytes(png);
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/png')]));
   }
+
+  @override
+  Future<void> shareVideo(String path) =>
+      SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: 'video/mp4')]));
 }

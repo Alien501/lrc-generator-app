@@ -4,6 +4,7 @@ import '../../../core/ui/app_button.dart';
 import '../../../core/ui/app_icon.dart';
 import '../../../domain/entities/song.dart';
 import '../../preview/preview_screen.dart';
+import '../auto_sync/auto_sync_sheet.dart';
 import 'edit_line_sheet.dart';
 import 'voice_button.dart';
 
@@ -21,7 +22,7 @@ class WordTools extends StatelessWidget {
       label: label,
       variant: ButtonVariant.ghost,
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
     );
 
     // One row, unless a long name or a large text size needs two.
@@ -30,7 +31,8 @@ class WordTools extends StatelessWidget {
       children: [
         for (final tool in [
           const VoiceButton(variant: ButtonVariant.ghost, empty: 'Singer'),
-          tool(AppIcons.edit, 'Edit line', () => EditLineSheet.show(context)),
+          tool(AppIcons.autoSync, 'Auto-sync', () => AutoSyncSheet.show(context)),
+          tool(AppIcons.edit, 'Edit', () => EditLineSheet.show(context)),
           tool(AppIcons.preview, 'Preview', () => PreviewScreen.show(context, song)),
         ])
           IntrinsicWidth(child: tool),

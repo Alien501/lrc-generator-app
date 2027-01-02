@@ -12,10 +12,14 @@ class HeardWord {
 
 /// When each line starts, from matching the known lyrics to what the speech model heard.
 class LineTimes {
-  const LineTimes(this.times, this.heard);
+  const LineTimes(this.times, this.heard, this.words);
 
   /// Seconds, one per line; null for blank lines.
   final List<double?> times;
+
+  /// When each word of a line starts and ends, for word-by-word lyrics; null for blank lines. Words it heard are
+  /// timed from that, the rest spread between them by length.
+  final List<List<(double, double)>?> words;
 
   /// Lines timed from words actually heard. The rest are placed between them.
   final Set<int> heard;
@@ -38,18 +42,24 @@ const _lineGap = 3.0;
 
 const _minSimilarity = 0.7;
 
-LineTimes alignLines(List<String> lines, List<HeardWord> words) {
+/// Words sung after the last line are spread no wider than this per word, so a long ending doesn't stretch them.
+const _longestWord = 0.6;
+
+/// [lines] are the words of each line, as the lyrics split them.
+LineTimes alignLines(List<List<String>> lines, List<HeardWord> words) {
   final heard = [...words]..sort((a, b) => a.start.compareTo(b.start));
   final tokens = <String>[];
   final owner = <int>[];
+  final wordOf = <int>[];
   final firstToken = <int, int>{};
   for (var line = 0; line < lines.length; line++) {
-    for (final word in lines[line].split(RegExp(r'\s+'))) {
+    for (final (index, word) in lines[line].indexed) {
       final token = normalizeWord(word);
       if (token.isEmpty) continue;
       firstToken.putIfAbsent(line, () => tokens.length);
       tokens.add(token);
       owner.add(line);
+      wordOf.add(index);
     }
   }
   final heardTokens = [for (final w in heard) normalizeWord(w.text)];
@@ -57,7 +67,8 @@ LineTimes alignLines(List<String> lines, List<HeardWord> words) {
   // Each matched word says where its line would start; a line trusts two such words, or one long exact one.
   final guesses = <int, List<double>>{};
   final strong = <int>{};
-  for (final MapEntry(key: k, value: j) in _matchInOrder(tokens, heardTokens).entries) {
+  final matches = _matchInOrder(tokens, heardTokens);
+  for (final MapEntry(key: k, value: j) in matches.entries) {
     final line = owner[k];
     guesses.putIfAbsent(line, () => []).add(heard[j].start - (k - firstToken[line]!) * _wordTime);
     if (tokens[k] == heardTokens[j] && tokens[k].length >= 4) strong.add(line);
@@ -89,10 +100,63 @@ LineTimes alignLines(List<String> lines, List<HeardWord> words) {
       (null, final a?) => at(a) - (a - position) * _lineGap,
       _ => 0.0,
     };
-    times[line] = (math.max(0.0, time) * 100).roundToDouble() / 100;
+    times[line] = _round(math.max(0.0, time));
   }
-  return LineTimes(times, kept.keys.toSet());
+
+  // Words it heard in a line it trusts, by line and position in it.
+  final heardWords = <int, Map<int, HeardWord>>{};
+  for (final MapEntry(key: k, value: j) in matches.entries) {
+    if (kept.containsKey(owner[k])) (heardWords[owner[k]] ??= {})[wordOf[k]] = heard[j];
+  }
+  final wordTimes = List<List<(double, double)>?>.filled(lines.length, null);
+  for (final (position, line) in sung.indexed) {
+    final start = times[line]!;
+    final next = position + 1 < sung.length ? times[sung[position + 1]]! : double.infinity;
+    final end = math.max(start + 0.3, math.min(next, start + lines[line].length * _longestWord));
+    wordTimes[line] = _wordTimes(lines[line], heardWords[line] ?? const {}, start, end);
+  }
+  return LineTimes(times, kept.keys.toSet(), wordTimes);
 }
+
+/// Starts and ends for the words of one line sung from [start] to [end]: heard words where they were heard, the rest
+/// spread between them in proportion to their length.
+List<(double, double)> _wordTimes(List<String> words, Map<int, HeardWord> heard, double start, double end) {
+  final known = <int, double>{0: start};
+  var last = start;
+  for (final index in heard.keys.toList()..sort()) {
+    final at = heard[index]!.start - speechLateness;
+    // A heard word that would run backwards, or outside the line, was matched to the wrong place.
+    if (at <= last || at >= end) continue;
+    known[index] = at;
+    last = at;
+  }
+  final weight = [for (final w in words) math.max(1, normalizeWord(w).length)];
+  final starts = List<double>.filled(words.length, start);
+  final anchors = known.keys.toList()..sort();
+  for (final (i, from) in anchors.indexed) {
+    final to = i + 1 < anchors.length ? anchors[i + 1] : words.length;
+    final until = i + 1 < anchors.length ? known[to]! : end;
+    final total = weight.sublist(from, to).fold(0, (a, b) => a + b);
+    var done = 0;
+    for (var w = from; w < to; w++) {
+      starts[w] = known[from]! + (until - known[from]!) * done / total;
+      done += weight[w];
+    }
+  }
+  return [
+    for (var w = 0; w < words.length; w++)
+      (
+        _round(starts[w]),
+        _round(
+          w + 1 < words.length
+              ? starts[w + 1]
+              : math.min(end, math.max(starts[w] + 0.1, (heard[w]?.end ?? end + speechLateness) - speechLateness)),
+        ),
+      ),
+  ];
+}
+
+double _round(double seconds) => (seconds * 100).roundToDouble() / 100;
 
 /// Lower case letters and digits only, so "Don't," and "dont" compare equal. Keeps combining marks for scripts like Tamil.
 String normalizeWord(String word) => word.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\p{M}]', unicode: true), '');

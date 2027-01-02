@@ -41,7 +41,17 @@ class ListRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (value case final value?) Text(value, style: TextStyle(fontSize: 14, color: muted)),
+              // The title keeps its room; a long value yields, as large text sizes need.
+              if (value case final value?)
+                Flexible(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 14, color: muted),
+                  ),
+                ),
               ?trailing,
               if (onTap != null && trailing == null) AppIcon(AppIcons.chevronRight, color: muted, size: 18),
             ],

@@ -123,7 +123,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-class _Library extends ConsumerWidget {
+class _Library extends ConsumerStatefulWidget {
   const _Library({
     required this.library,
     required this.selected,
@@ -147,53 +147,99 @@ class _Library extends ConsumerWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Library> createState() => _LibraryState();
+}
+
+class _LibraryState extends ConsumerState<_Library> {
+  /// Scrolling down the list tucks the title and filters away; scrolling up brings them back.
+  bool _collapsed = false;
+
+  bool _onScroll(ScrollUpdateNotification note) {
+    final delta = note.scrollDelta ?? 0;
+    // Back at the top always shows it; otherwise only a drag moves it, not a fling settling.
+    final atTop = note.metrics.pixels <= 0;
+    if (!atTop && (note.dragDetails == null || delta == 0)) return false;
+    final collapsed = !atTop && delta > 0 && note.metrics.pixels > 24;
+    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _Library(
+      :library,
+      :selected,
+      :onOpen,
+      :onLongPress,
+      :onStartSelecting,
+      :onSelect,
+      :onStopSelecting,
+      :onFindLyrics,
+      :onPick,
+    ) = widget;
     final songs = ref.watch(visibleSongsProvider);
-    final selected = this.selected;
+    // The selection header holds its controls, so it never tucks away.
+    final collapsed = _collapsed && selected == null;
+    final duration = AppMotion.reduced(context) ? Duration.zero : AppMotion.quick;
     final searching = ref.watch(songSearchProvider).trim().isNotEmpty;
     final filtered = ref.watch(songViewProvider.select((v) => v.filterCount > 0));
 
     return Column(
       children: [
-        AnimatedSwitcher(
-          duration: AppMotion.standard,
-          switchInCurve: AppMotion.easeOut,
-          switchOutCurve: AppMotion.easeOut,
-          child: selected == null
-              ? _Header(library: library, onSelect: onStartSelecting, onPick: onPick)
-              : _SelectingHeader(
-                  count: selected.length,
-                  allShown: songs.isNotEmpty && songs.every((s) => selected.contains(s.path)),
-                  onClose: onStopSelecting,
-                  onAll: () => onSelect(songs),
-                  onNone: () => onSelect(const []),
-                ),
+        AnimatedSize(
+          duration: duration,
+          curve: AppMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: AppMotion.standard,
+            switchInCurve: AppMotion.easeOut,
+            switchOutCurve: AppMotion.easeOut,
+            child: collapsed
+                ? const SizedBox(key: ValueKey('collapsed'), width: double.infinity, height: 8)
+                : selected == null
+                ? _Header(library: library, onSelect: onStartSelecting, onPick: onPick)
+                : _SelectingHeader(
+                    count: selected.length,
+                    allShown: songs.isNotEmpty && songs.every((s) => selected.contains(s.path)),
+                    onClose: onStopSelecting,
+                    onAll: () => onSelect(songs),
+                    onNone: () => onSelect(const []),
+                  ),
+          ),
         ),
         const _SearchField(),
-        const SizedBox(height: 14),
-        const ViewButtons(),
-        const SizedBox(height: 10),
+        AnimatedSize(
+          duration: duration,
+          curve: AppMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: collapsed
+              ? const SizedBox(width: double.infinity, height: 10)
+              : const Column(children: [SizedBox(height: 14), ViewButtons(), SizedBox(height: 10)]),
+        ),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: ref.read(libraryProvider.notifier).rescan,
-            child: songs.isEmpty
-                ? ListView(
-                    children: [_Message(_emptyMessage(searching: searching, filtered: filtered))],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(top: 4, bottom: 32),
-                    itemCount: songs.length,
-                    itemExtent: 76,
-                    itemBuilder: (context, i) {
-                      final song = songs[i];
-                      return SongTile(
-                        song: song,
-                        selected: selected?.contains(song.path),
-                        onTap: () => onOpen(song),
-                        onLongPress: () => onLongPress(song),
-                      );
-                    },
-                  ),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: _onScroll,
+            child: RefreshIndicator(
+              onRefresh: ref.read(libraryProvider.notifier).rescan,
+              child: songs.isEmpty
+                  ? ListView(
+                      children: [_Message(_emptyMessage(searching: searching, filtered: filtered))],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(top: 4, bottom: 32),
+                      itemCount: songs.length,
+                      itemExtent: 76,
+                      itemBuilder: (context, i) {
+                        final song = songs[i];
+                        return SongTile(
+                          song: song,
+                          selected: selected?.contains(song.path),
+                          onTap: () => onOpen(song),
+                          onLongPress: () => onLongPress(song),
+                        );
+                      },
+                    ),
+            ),
           ),
         ),
         AnimatedSize(
@@ -228,7 +274,7 @@ class _Library extends ConsumerWidget {
   String _emptyMessage({required bool searching, required bool filtered}) {
     if (searching) return 'No matches.';
     if (!filtered) return 'No songs found on this device.';
-    if (library.checking != null) return 'Still checking songs for lyrics…';
+    if (widget.library.checking != null) return 'Still checking songs for lyrics…';
     return 'No songs match these filters.';
   }
 }

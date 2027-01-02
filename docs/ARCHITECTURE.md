@@ -15,6 +15,7 @@ lib/
     now_playing/   which library song another app is playing, which line is being sung
     speech/        the auto-sync speech models: what exists, sizes and checksums
     auto_sync/     matching heard words to the lyrics to time each line, or writing lines from them
+    video/         which lines and which part of the song a lyric video shows
     repositories/  interfaces the app needs: SongLibrary, LyricsStore, LyricsSearch, DraftStore, AudioPlayer…
   data/          Implementations of those interfaces
     android/       MediaStore, tags, intents, artwork through the MediaBridge channel
@@ -31,6 +32,7 @@ lib/
 android/.../MediaBridge.kt   MediaStore songs and art, jaudiotagger lyrics tags, "Open with" intents
 android/.../nowplaying/      what other apps play, the lock-screen notification and the widget
 android/.../speech/          decoding songs for auto-sync
+android/.../video/           drawing and encoding lyric videos
 native/speech/               TinyASR and the song decoder, built into libspeech.so by the Android build (needs rustup and cargo-ndk)
 ```
 
@@ -99,6 +101,16 @@ On Tamil it heard far less, hence the warning outside English.
 Its models, one per language group (30 to 39 MB) plus voice detection that every language needs, are downloaded from
 Hugging Face only when asked for, checked against the SHA-256 in `domain/speech/speech_catalog.dart`, and kept in the
 app's support folder, where *Settings → Auto-sync → Languages* lists and deletes them.
+
+## Lyric videos
+
+*Make a lyric video* in the preview draws the video on Android and encodes it there. `video/VideoPainter.kt` draws each
+frame with Android's Canvas (the blurred cover, the song's name, the lyrics as they are sung, the watermark), the same
+layout as the website's `lib/video/frame.ts`: change one, change the other. `video/LyricVideo.kt` puts each frame
+through OpenGL onto the H.264 encoder's surface, because only that lets a frame carry its own time when the video is
+made faster than it plays, and encodes the part's audio to AAC. The audio comes from `speech_decode_part` in
+native/speech at full quality; MediaCodec decodes it only for formats that can't (Opus, for one). A 30-second video
+takes about as long to make on a Snapdragon 695. The preview shows a still from the same painter, so it always matches.
 
 ## Formats
 

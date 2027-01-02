@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lrc_generator/domain/auto_sync/line_aligner.dart';
+import 'package:lrc_generator/domain/entities/lyric_line.dart';
 import 'package:lrc_generator/domain/entities/lyrics_status.dart';
 import 'package:lrc_generator/domain/entities/song.dart';
 import 'package:lrc_generator/domain/repositories/draft_store.dart';
@@ -145,6 +146,26 @@ void main() {
     container.read(autoSyncProvider.notifier).useAnyway();
     expect(container.read(autoSyncProvider), isA<AutoSyncDone>());
     expect(container.read(syncProvider).lines.where((l) => l.time != null), isNotEmpty);
+  });
+
+  test('word by word, every word gets a time', () async {
+    container.read(syncProvider.notifier).setMode(SyncMode.word);
+    await container.read(autoSyncProvider.notifier).start(english);
+    recognizer.events.add(
+      ListeningDone(
+        _heard({
+          'Lanterns on the harbour': 4,
+          'Quiet as the tide': 7.2,
+          'Evening bells across the water': 12,
+          'Carry every window home': 16,
+        }),
+      ),
+    );
+
+    expect(await settle(), isA<AutoSyncDone>());
+    final first = container.read(syncProvider).lines.first;
+    expect([for (final w in first.words) w.time], [4.0, 4.15, 4.3, 4.45]);
+    expect(first.time, 4.0);
   });
 
   test('with no lyrics yet it writes them, timed, as one step undo takes back', () async {
