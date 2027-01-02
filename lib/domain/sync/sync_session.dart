@@ -226,6 +226,37 @@ class SyncSession {
     return _copy(activeLine: target, tracker: trackerFor(lines[target]));
   }
 
+  /// Puts auto-sync's times on the lines (null leaves a line as it is), from the first line so the user can check them.
+  SyncSession withLineTimes(List<double?> times) => _copy(
+    lines: [
+      for (final (i, line) in lines.indexed)
+        if (i < times.length && times[i] != null)
+          LyricLine(text: line.text, time: times[i], singer: line.singer, words: line.words)
+        else
+          line,
+    ],
+    activeLine: lines.isEmpty ? -1 : 0,
+  );
+
+  /// Auto-sync's times for every word: (start, end) per word of each line, null keeps a line as it is. A line starts
+  /// with its first word. Back at the first line, to check it from the top.
+  SyncSession withWordTimes(List<List<(double, double)>?> times) => _copy(
+    lines: [
+      for (final (i, line) in lines.indexed)
+        switch (i < times.length ? times[i] : null) {
+          final words? when words.length == line.words.length && words.isNotEmpty =>
+            line
+                .withWords([
+                  for (final (w, word) in line.words.indexed) word.stamped(time: words[w].$1, end: words[w].$2),
+                ])
+                .withTime(words.first.$1),
+          _ => line,
+        },
+    ],
+    activeLine: 0,
+    tracker: 0,
+  );
+
   /// Moves every stamp by [delta] seconds, for lyrics that are all a little early or late.
   SyncSession shiftAll(double delta) {
     double? move(double? t) => t == null ? null : ((t + delta) * 1000).roundToDouble().clamp(0, double.infinity) / 1000;

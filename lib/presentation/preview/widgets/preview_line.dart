@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 
 import '../../../core/text/bidi.dart';
 import '../../../core/theme/app_motion.dart';
@@ -7,7 +8,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../domain/entities/lyric_line.dart';
 import '../../../domain/entities/singer.dart';
 import '../../../domain/sync/word_timing.dart';
-import '../../player/player_controller.dart';
 
 enum LineState { past, playing, upcoming }
 
@@ -21,6 +21,7 @@ class PreviewLine extends StatelessWidget {
     required this.state,
     required this.onTap,
     required this.onLongPress,
+    required this.position,
   });
 
   final LyricLine line;
@@ -30,6 +31,9 @@ class PreviewLine extends StatelessWidget {
   final LineState state;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+
+  /// The song's position in seconds, for the playing line's words to fill.
+  final ProviderListenable<double> position;
 
   @override
   Widget build(BuildContext context) {
@@ -69,9 +73,23 @@ class PreviewLine extends StatelessWidget {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.mutedForeground),
                 ),
               if (main.isNotEmpty)
-                _Words(line: line, indexes: main, playing: playing, background: false, alignEnd: alignEnd),
+                _Words(
+                  line: line,
+                  indexes: main,
+                  playing: playing,
+                  background: false,
+                  alignEnd: alignEnd,
+                  position: position,
+                ),
               if (background.isNotEmpty)
-                _Words(line: line, indexes: background, playing: playing, background: true, alignEnd: alignEnd),
+                _Words(
+                  line: line,
+                  indexes: background,
+                  playing: playing,
+                  background: true,
+                  alignEnd: alignEnd,
+                  position: position,
+                ),
             ],
           ),
         ),
@@ -88,6 +106,7 @@ class _Words extends ConsumerWidget {
     required this.playing,
     required this.background,
     required this.alignEnd,
+    required this.position,
   });
 
   final LyricLine line;
@@ -95,6 +114,7 @@ class _Words extends ConsumerWidget {
   final bool playing;
   final bool background;
   final bool alignEnd;
+  final ProviderListenable<double> position;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -117,7 +137,7 @@ class _Words extends ConsumerWidget {
       );
     }
 
-    final position = ref.watch(playerProvider.select((p) => p.position));
+    final position = ref.watch(this.position);
     final timings = resolveWordTimings(line);
     final groups = LyricLine.groupsOf(line.words)
         .map((g) => g.where(indexes.contains).toList())

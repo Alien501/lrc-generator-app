@@ -7,6 +7,7 @@ import '../../core/ui/app_button.dart';
 import '../../domain/entities/lyric_line.dart';
 import '../../domain/entities/song.dart';
 import '../common/credit_line.dart';
+import 'auto_sync/auto_sync_sheet.dart';
 import 'sync_controller.dart';
 import 'widgets/line_tools.dart';
 import 'widgets/lyric_card.dart';
@@ -92,18 +93,30 @@ class _LineControls extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final atStart = ref.watch(syncProvider.select((s) => s.activeLine < 0));
+    final hasText = ref.watch(syncProvider.select((s) => s.hasText));
     final sync = ref.read(syncProvider.notifier);
 
     return Row(
       spacing: 10,
       children: [
-        AppButton(
-          onPressed: atStart ? null : sync.previous,
-          icon: AppIcons.chevronUp,
-          variant: ButtonVariant.secondary,
-          height: 52,
-          tooltip: 'Back one line',
-        ),
+        // Before the first line there is nothing to go back to, so the place goes to timing the whole song at once.
+        if (atStart && hasText)
+          AppButton(
+            onPressed: () => AutoSyncSheet.show(context),
+            icon: AppIcons.autoSync,
+            label: 'Auto-sync',
+            variant: ButtonVariant.secondary,
+            height: 52,
+            tooltip: 'Time every line by listening to the song',
+          )
+        else
+          AppButton(
+            onPressed: atStart ? null : sync.previous,
+            icon: AppIcons.chevronUp,
+            variant: ButtonVariant.secondary,
+            height: 52,
+            tooltip: 'Back one line',
+          ),
         Expanded(
           child: AppButton(
             onPressed: sync.next,

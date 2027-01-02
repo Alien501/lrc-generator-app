@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The checkable rules from DESIGN.md. core/theme defines the tokens; the share card is an exported image with
@@ -29,9 +28,7 @@ void main() {
           for (final (i, line) in file.readAsLinesSync().indexed)
             if (RegExp(pattern).hasMatch(line)) '${file.path}:${i + 1}',
       ];
-      // Turning off for now :-)
-      debugPrint(offenders.toString());
-      // expect(offenders, isEmpty);
+      expect(offenders, isEmpty);
     });
   }
 }

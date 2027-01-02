@@ -7,11 +7,14 @@ import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/ui/app_button.dart';
 import '../../core/ui/app_icon.dart';
+import '../../core/ui/search_field.dart';
 import '../../domain/entities/lyrics_status.dart';
 import '../../domain/entities/song.dart';
 import '../batch/widgets/batch_banner.dart';
 import '../batch/widgets/start_batch_sheet.dart';
 import '../providers.dart';
+import '../now_playing/now_playing_screen.dart';
+import '../now_playing/widgets/now_playing_bar.dart';
 import '../settings/settings_screen.dart';
 import '../song/song_screen.dart';
 import 'library_controller.dart';
@@ -29,6 +32,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   late final AppLifecycleListener _lifecycle;
   late final StreamSubscription<Song> _incoming;
+  late final StreamSubscription<void> _openNowPlaying;
 
   /// Picked songs, by path; null when not picking.
   Set<String>? _selected;
@@ -38,12 +42,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => ref.read(libraryProvider.notifier).recheckAccess());
     _incoming = ref.read(incomingAudioProvider).songs.listen(_openIncoming);
+    _openNowPlaying = ref.read(nowPlayingSourceProvider).openRequests.listen((_) {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      NowPlayingScreen.show(context);
+    });
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _incoming.cancel();
+    _openNowPlaying.cancel();
     super.dispose();
   }
 
@@ -113,7 +123,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-class _Library extends ConsumerWidget {
+class _Library extends ConsumerStatefulWidget {
   const _Library({
     required this.library,
     required this.selected,
@@ -137,53 +147,99 @@ class _Library extends ConsumerWidget {
   final VoidCallback onPick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Library> createState() => _LibraryState();
+}
+
+class _LibraryState extends ConsumerState<_Library> {
+  /// Scrolling down the list tucks the title and filters away; scrolling up brings them back.
+  bool _collapsed = false;
+
+  bool _onScroll(ScrollUpdateNotification note) {
+    final delta = note.scrollDelta ?? 0;
+    // Back at the top always shows it; otherwise only a drag moves it, not a fling settling.
+    final atTop = note.metrics.pixels <= 0;
+    if (!atTop && (note.dragDetails == null || delta == 0)) return false;
+    final collapsed = !atTop && delta > 0 && note.metrics.pixels > 24;
+    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _Library(
+      :library,
+      :selected,
+      :onOpen,
+      :onLongPress,
+      :onStartSelecting,
+      :onSelect,
+      :onStopSelecting,
+      :onFindLyrics,
+      :onPick,
+    ) = widget;
     final songs = ref.watch(visibleSongsProvider);
-    final selected = this.selected;
+    // The selection header holds its controls, so it never tucks away.
+    final collapsed = _collapsed && selected == null;
+    final duration = AppMotion.reduced(context) ? Duration.zero : AppMotion.quick;
     final searching = ref.watch(songSearchProvider).trim().isNotEmpty;
     final filtered = ref.watch(songViewProvider.select((v) => v.filterCount > 0));
 
     return Column(
       children: [
-        AnimatedSwitcher(
-          duration: AppMotion.standard,
-          switchInCurve: AppMotion.easeOut,
-          switchOutCurve: AppMotion.easeOut,
-          child: selected == null
-              ? _Header(library: library, onSelect: onStartSelecting, onPick: onPick)
-              : _SelectingHeader(
-                  count: selected.length,
-                  allShown: songs.isNotEmpty && songs.every((s) => selected.contains(s.path)),
-                  onClose: onStopSelecting,
-                  onAll: () => onSelect(songs),
-                  onNone: () => onSelect(const []),
-                ),
+        AnimatedSize(
+          duration: duration,
+          curve: AppMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: AppMotion.standard,
+            switchInCurve: AppMotion.easeOut,
+            switchOutCurve: AppMotion.easeOut,
+            child: collapsed
+                ? const SizedBox(key: ValueKey('collapsed'), width: double.infinity, height: 8)
+                : selected == null
+                ? _Header(library: library, onSelect: onStartSelecting, onPick: onPick)
+                : _SelectingHeader(
+                    count: selected.length,
+                    allShown: songs.isNotEmpty && songs.every((s) => selected.contains(s.path)),
+                    onClose: onStopSelecting,
+                    onAll: () => onSelect(songs),
+                    onNone: () => onSelect(const []),
+                  ),
+          ),
         ),
         const _SearchField(),
-        const SizedBox(height: 14),
-        const ViewButtons(),
-        const SizedBox(height: 10),
+        AnimatedSize(
+          duration: duration,
+          curve: AppMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: collapsed
+              ? const SizedBox(width: double.infinity, height: 10)
+              : const Column(children: [SizedBox(height: 14), ViewButtons(), SizedBox(height: 10)]),
+        ),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: ref.read(libraryProvider.notifier).rescan,
-            child: songs.isEmpty
-                ? ListView(
-                    children: [_Message(_emptyMessage(searching: searching, filtered: filtered))],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(top: 4, bottom: 32),
-                    itemCount: songs.length,
-                    itemExtent: 76,
-                    itemBuilder: (context, i) {
-                      final song = songs[i];
-                      return SongTile(
-                        song: song,
-                        selected: selected?.contains(song.path),
-                        onTap: () => onOpen(song),
-                        onLongPress: () => onLongPress(song),
-                      );
-                    },
-                  ),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: _onScroll,
+            child: RefreshIndicator(
+              onRefresh: ref.read(libraryProvider.notifier).rescan,
+              child: songs.isEmpty
+                  ? ListView(
+                      children: [_Message(_emptyMessage(searching: searching, filtered: filtered))],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(top: 4, bottom: 32),
+                      itemCount: songs.length,
+                      itemExtent: 76,
+                      itemBuilder: (context, i) {
+                        final song = songs[i];
+                        return SongTile(
+                          song: song,
+                          selected: selected?.contains(song.path),
+                          onTap: () => onOpen(song),
+                          onLongPress: () => onLongPress(song),
+                        );
+                      },
+                    ),
+            ),
           ),
         ),
         AnimatedSize(
@@ -193,7 +249,10 @@ class _Library extends ConsumerWidget {
             duration: AppMotion.standard,
             transitionBuilder: (child, animation) => AppMotion.fadeRise(context, child, animation),
             child: selected == null
-                ? const SafeArea(top: false, child: BatchBanner())
+                ? const SafeArea(
+                    top: false,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [NowPlayingBar(), BatchBanner()]),
+                  )
                 : _SelectionBar(
                     songs: [
                       for (final s in library.all)
@@ -215,7 +274,7 @@ class _Library extends ConsumerWidget {
   String _emptyMessage({required bool searching, required bool filtered}) {
     if (searching) return 'No matches.';
     if (!filtered) return 'No songs found on this device.';
-    if (library.checking != null) return 'Still checking songs for lyrics…';
+    if (widget.library.checking != null) return 'Still checking songs for lyrics…';
     return 'No songs match these filters.';
   }
 }
@@ -260,6 +319,11 @@ class _Header extends StatelessWidget {
             tooltip: 'Find lyrics for many songs',
           ),
           AppButton.icon(onPressed: onPick, icon: AppIcons.folder, tooltip: 'Open a song from files'),
+          AppButton.icon(
+            onPressed: () => NowPlayingScreen.show(context),
+            icon: AppIcons.musicNote,
+            tooltip: 'Lyrics for what is playing',
+          ),
           AppButton.icon(
             onPressed: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
@@ -330,18 +394,7 @@ class _SearchField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: TextField(
-        onChanged: ref.read(songSearchProvider.notifier).set,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'Search songs, artists, albums',
-          prefixIcon: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: AppIcon(AppIcons.search, color: context.colors.mutedForeground, size: 18),
-          ),
-          prefixIconConstraints: const BoxConstraints(),
-        ),
-      ),
+      child: SearchField(hint: 'Search songs, artists, albums', onChanged: ref.read(songSearchProvider.notifier).set),
     );
   }
 }

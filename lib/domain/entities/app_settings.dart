@@ -17,6 +17,7 @@ class AppSettings {
     this.wordGuideSeen = false,
     this.reactionOffsetMs = 0,
     this.shareCard = const ShareCardStyle(),
+    this.lockScreenLyrics = false,
   });
 
   final Appearance appearance;
@@ -30,6 +31,9 @@ class AppSettings {
 
   final ShareCardStyle shareCard;
 
+  /// Lyrics for music in other apps, on the lock screen and in the widget.
+  final bool lockScreenLyrics;
+
   /// The moment a tap at [playerTime] really meant.
   double stampTime(double playerTime) => (playerTime - reactionOffsetMs / 1000).clamp(0, double.infinity).toDouble();
 
@@ -39,11 +43,13 @@ class AppSettings {
     bool? wordGuideSeen,
     int? reactionOffsetMs,
     ShareCardStyle? shareCard,
+    bool? lockScreenLyrics,
   }) => AppSettings(
     appearance: appearance ?? this.appearance,
     wordSyncMethod: wordSyncMethod ?? this.wordSyncMethod,
     wordGuideSeen: wordGuideSeen ?? this.wordGuideSeen,
     reactionOffsetMs: reactionOffsetMs ?? this.reactionOffsetMs,
     shareCard: shareCard ?? this.shareCard,
+    lockScreenLyrics: lockScreenLyrics ?? this.lockScreenLyrics,
   );
 }

@@ -10,6 +10,11 @@ import '../../core/ui/segmented.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/appearance.dart';
 import 'calibration/calibration_screen.dart';
+import 'speech_models/speech_models_controller.dart';
+import 'speech_models/speech_models_screen.dart';
+import '../now_playing/now_playing_controller.dart';
+import '../now_playing/now_playing_screen.dart';
+import '../../core/text/bytes.dart';
 import '../../domain/entities/lyrics_credit.dart';
 import '../../domain/entities/lyrics_result.dart';
 import '../common/credit_line.dart';
@@ -33,7 +38,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => ref.read(storageGrantedProvider.notifier).recheck());
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        ref.read(storageGrantedProvider.notifier).recheck();
+        ref.read(nowPlayingProvider.notifier).recheckAccess();
+      },
+    );
   }
 
   @override
@@ -101,6 +111,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 28),
+                  const SettingsSection(
+                    title: 'Music in other apps',
+                    children: [_NowPlayingAccess(), _LockScreenLyrics()],
+                  ),
+                  const SizedBox(height: 28),
+                  const SettingsSection(title: 'Auto-sync', children: [_SpeechModels()]),
                   const SizedBox(height: 28),
                   const SettingsSection(title: 'Updates', children: [UpdateRow()]),
                   const SizedBox(height: 28),
@@ -288,4 +305,56 @@ class _Website extends StatelessWidget {
     subtitle: 'lrc-gen.alien501.in · sync on a computer',
     onTap: () => launchUrl(Uri.parse(Developer.website), mode: LaunchMode.externalApplication),
   );
+}
+
+class _NowPlayingAccess extends ConsumerWidget {
+  const _NowPlayingAccess();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final allowed = ref.watch(nowPlayingProvider.select((s) => s.allowed)) ?? false;
+    return ListRow(
+      leading: AppIcons.musicNote,
+      title: 'Lyrics for any player',
+      subtitle: allowed
+          ? 'Spotify, YouTube Music or any app: open its lyrics from the library.'
+          : 'Needs notification access, which is how Android shares what is playing.',
+      value: allowed ? 'On' : 'Off',
+      onTap: allowed ? () => NowPlayingScreen.show(context) : ref.read(nowPlayingProvider.notifier).openAccessSettings,
+    );
+  }
+}
+
+class _LockScreenLyrics extends ConsumerWidget {
+  const _LockScreenLyrics();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final allowed = ref.watch(nowPlayingProvider.select((s) => s.allowed)) ?? false;
+    final on = ref.watch(settingsProvider.select((s) => s.value?.lockScreenLyrics ?? false));
+    return ListRow(
+      title: 'Lock screen and widget',
+      subtitle: 'The line being sung, on the lock screen and in the home-screen widget.',
+      trailing: Switch(
+        value: on && allowed,
+        onChanged: allowed ? ref.read(nowPlayingProvider.notifier).setLockScreenLyrics : null,
+      ),
+    );
+  }
+}
+
+class _SpeechModels extends ConsumerWidget {
+  const _SpeechModels();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final installed = ref.watch(speechModelsProvider.select((s) => s.installed));
+    final bytes = installed.values.fold(0, (sum, size) => sum + size);
+    return ListRow(
+      leading: AppIcons.mic,
+      title: 'Languages',
+      subtitle: installed.isEmpty ? 'None downloaded yet' : '${installed.length} downloaded · ${formatBytes(bytes)}',
+      onTap: () => SpeechModelsScreen.show(context),
+    );
+  }
 }

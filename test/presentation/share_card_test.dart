@@ -30,6 +30,9 @@ class _Shared implements ImageShare {
 
   @override
   Future<void> sharePng(Uint8List png, String name) async => this.png = png;
+
+  @override
+  Future<void> shareVideo(String path) async {}
 }
 
 class _Lyrics extends SyncController {
